@@ -77,8 +77,6 @@
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.active { background: var(--accent); color: #0f172a; }
     button.primary { background: var(--accent); color: #0f172a; }
-    button.learn-btn { background: var(--good); color: #052e16; }
-    button.learn-btn:hover { background: #16a34a; color: #fff; }
     input[type="file"] { display: none; }
     select { background: #334155; color: var(--text); border: 1px solid #475569; padding: 7px 10px; border-radius: 8px; font-size: 0.85rem; }
 
@@ -120,10 +118,9 @@
     .history-table th, .history-table td { padding: 8px 10px; border-bottom: 1px solid #334155; text-align: left; }
     .history-table th { color: var(--muted); font-weight: 600; }
 
-    /* 管理者以外は学習系UIを非表示にするクラス */
+    /* リセットボタンは管理者ログイン時のみ表示 */
     .admin-only { display: none !important; }
     body.is-admin .admin-only { display: inline-flex !important; }
-    body.is-admin .learn-footer.admin-only { display: flex !important; }
   </style>
 </head>
 <body>
@@ -145,7 +142,7 @@
       <h1>Ultimate Throw Form Analyzer</h1>
       <div class="badge-group">
         <span id="currentUserBadge" class="status-badge user" title="クリックでログアウト">未ログイン</span>
-        <span id="learnStatsBadge" class="status-badge admin-only">学習: 0件</span>
+        <span id="learnStatsBadge" class="status-badge">AI学習数: 0件</span>
         <span id="modelStatus" class="status-badge">AI起動中...</span>
       </div>
     </header>
@@ -202,8 +199,6 @@
 
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
             <h2 id="panelTitle" style="font-size:0.95rem;">リリース角度計測（再生完了で自動検出）</h2>
-            <!-- 管理者のみ表示される学習ボタン（1動画1回制限付き） -->
-            <button id="snapshotBtn" class="learn-btn admin-only" style="padding:6px 10px; font-size:0.78rem;">この瞬間を学習（管理者）</button>
           </div>
 
           <div class="metrics-grid">
@@ -226,20 +221,20 @@
               <span style="font-size:0.78rem; color:var(--muted);">記録日:</span>
               <input type="date" id="recordDateInput" style="padding:5px 8px; font-size:0.8rem; width:auto;" />
             </div>
-            <button id="saveAnglesBtn" class="primary" style="padding:7px 14px; font-size:0.82rem;" disabled>この日の角度を記録</button>
+            <button id="saveAnglesBtn" class="primary" style="padding:7px 14px; font-size:0.82rem;" disabled>この日の角度を記録（AI学習）</button>
           </div>
 
           <div id="adviceContainer" class="advice-list">
             <div class="advice-item">
               <div class="advice-title">解析待機中</div>
-              <div>動画を最後まで再生すると自動でリリース瞬間を検出し、3D角度を計測します。「この日の角度を記録」を押すと日別グラフに保存されます。</div>
+              <div>動画を最後まで再生すると自動でリリース瞬間を検出します。位置がズレていればコマ送りで合わせて「この日の角度を記録」を押すと、角度の保存と同時にAIの検出精度も自動学習されます。</div>
             </div>
           </div>
 
-          <!-- 管理者のみ表示されるリセット・重みフッター -->
-          <div class="learn-footer admin-only">
-            <span id="weightDebugText">重み: 初期値</span>
-            <button id="resetLearnBtn" style="padding:4px 8px; font-size:0.72rem; background:#1e293b; border:1px solid #475569;">学習リセット</button>
+          <div class="learn-footer">
+            <span id="weightDebugText">AI学習状態: 標準モデル</span>
+            <!-- リセットは管理者ログイン時のみ表示 -->
+            <button id="resetLearnBtn" class="admin-only" style="padding:4px 8px; font-size:0.72rem; background:#1e293b; border:1px solid #475569;">学習リセット（管理者）</button>
           </div>
         </div>
       </div>
@@ -307,14 +302,13 @@
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
 
-    // ★ 管理者設定（ここを変更すれば自分の好きな名前とパスコードにできます）
-    const ADMIN_NAME = "44";
-    const ADMIN_PIN = "4444";
+    // 管理者設定（リセット権限用）
+    const ADMIN_NAME = "中島";
+    const ADMIN_PIN = "1118";
 
-    // 全員共通の学習済み重みモデル（端末内で共有・管理者のみ更新可能）
-    const SHARED_MODEL_KEY = "ultimate_shared_release_model_v1";
+    const SHARED_MODEL_KEY = "ultimate_shared_release_model_v2";
     const CURRENT_USER_KEY = "ultimate_analyzer_current_user_v2";
-    const MAX_LEARN_COUNT = 50; // 学習上限回数（過学習防止）
+    const MAX_LEARN_COUNT = 200; // チーム全体での学習上限
 
     const defaultSharedModel = () => ({
       backhand: { weights: [1.0, 0.2, 0.3, 0.3], count: 0 },
@@ -324,7 +318,7 @@
     let sharedModel = JSON.parse(localStorage.getItem(SHARED_MODEL_KEY)) || defaultSharedModel();
     let currentUser = null;
     let isAdmin = false;
-    let learnedInCurrentVideo = false; // 1動画につき1回だけ学習可能にするフラグ
+    let learnedInCurrentVideo = false; // 1動画につき1回だけ学習を実行するロック
 
     const todayStr = new Date().toISOString().split("T")[0];
     document.getElementById("recordDateInput").value = todayStr;
@@ -352,7 +346,6 @@
       const cleanName = username.trim();
       if (!cleanName) return alert("プレイヤー名を入力してください");
 
-      // 管理者アカウントのなりすまし防止チェック
       if (cleanName === ADMIN_NAME) {
         if (pin !== ADMIN_PIN) {
           return alert("管理者パスコードが正しくありません");
@@ -388,7 +381,6 @@
       currentUser = cleanName;
       document.body.classList.toggle("is-admin", isAdmin);
 
-      // 管理者はブラウザ閉じたら自動ログアウト（他人に操作されないように）
       if (!isAdmin) {
         localStorage.setItem(CURRENT_USER_KEY, currentUser);
       } else {
@@ -419,7 +411,6 @@
       document.getElementById("loginOverlay").style.display = "flex";
     });
 
-    // 一般ユーザーでパスコードなしの場合のみ自動復元
     const lastUser = localStorage.getItem(CURRENT_USER_KEY);
     if (lastUser && lastUser !== ADMIN_NAME && localStorage.getItem(`ultimate_user_data_${lastUser}`)) {
       const parsed = JSON.parse(localStorage.getItem(`ultimate_user_data_${lastUser}`));
@@ -463,15 +454,15 @@
     let predictedRelease = null;
 
     function updateLearnerUI() {
-      if (!isAdmin) return;
       const current = sharedModel[throwType];
       const totalCount = sharedModel.backhand.count + sharedModel.forehand.count;
-      document.getElementById("learnStatsBadge").textContent = `学習: 計${totalCount}件`;
+      document.getElementById("learnStatsBadge").textContent = `AI学習数: 計${totalCount}件`;
       const wStr = current.weights.map((v) => v.toFixed(2)).join(", ");
-      document.getElementById("weightDebugText").textContent = `重み w=[${wStr}]`;
+      document.getElementById("weightDebugText").textContent = isAdmin
+        ? `重み w=[${wStr}]`
+        : `チーム共有AI学習済み（${current.count}件反映）`;
     }
 
-    // 管理者のみ実行可能な学習リセット
     document.getElementById("resetLearnBtn").addEventListener("click", () => {
       if (!isAdmin) return;
       if (!confirm("AIのリリース学習データを初期状態にリセットしますか？")) return;
@@ -508,9 +499,6 @@
       frameHistory = [];
       predictedRelease = null;
       learnedInCurrentVideo = false;
-      const snapBtn = document.getElementById("snapshotBtn");
-      snapBtn.disabled = false;
-      snapBtn.textContent = "この瞬間を学習（管理者）";
       releaseBanner.style.display = "none";
       jumpReleaseBtn.style.display = "none";
       document.getElementById("panelTitle").textContent = "リリース角度計測（再生完了で自動検出）";
@@ -617,7 +605,7 @@
     document.getElementById("prevFrameBtn").addEventListener("click", () => {
       if (!video.src) return;
       video.pause();
-      releaseBanner.textContent = "手動コマ送り調整中";
+      releaseBanner.textContent = "手動コマ送り調整中（記録ボタンでAIも学習）";
       releaseBanner.style.display = "block";
       video.currentTime = Math.max(0, video.currentTime - 1 / 30);
     });
@@ -625,7 +613,7 @@
     document.getElementById("nextFrameBtn").addEventListener("click", () => {
       if (!video.src) return;
       video.pause();
-      releaseBanner.textContent = "手動コマ送り調整中";
+      releaseBanner.textContent = "手動コマ送り調整中（記録ボタンでAIも学習）";
       releaseBanner.style.display = "block";
       video.currentTime = Math.min(video.duration, video.currentTime + 1 / 30);
     });
@@ -704,7 +692,9 @@
 
       const saveBtn = document.getElementById("saveAnglesBtn");
       saveBtn.disabled = false;
-      saveBtn.textContent = "この日の角度を記録";
+      saveBtn.textContent = learnedInCurrentVideo
+        ? "この日の角度を記録"
+        : "この日の角度を記録（AI学習）";
 
       let speed = 0;
       let accel = 0;
@@ -749,16 +739,19 @@
       document.getElementById("leanAngleVal").textContent = `${m.leanAngle}°`;
     }
 
-    // 管理者専用・1動画1回制限＆学習率抑制付き更新
-    function learnFromCorrection(correctFeatures, correctTime) {
-      if (!isAdmin || !correctFeatures || learnedInCurrentVideo) return;
+    // 全員参加型・安全フィルター＆1動画1回制限付き学習
+    function safeCrowdLearn(correctFeatures, correctTime) {
+      if (!correctFeatures || learnedInCurrentVideo) return false;
       const model = sharedModel[throwType];
-      if (model.count >= MAX_LEARN_COUNT) {
-        alert(`過学習防止のため、学習上限（${MAX_LEARN_COUNT}件）に達しています。`);
-        return;
+      if (model.count >= MAX_LEARN_COUNT) return false;
+
+      // 安全フィルター：手首速度が極端に低いフレーム（構え中やフォロースルー後の静止状態）は誤操作とみなして学習除外
+      if (correctFeatures[0] < 0.25) {
+        return false;
       }
 
-      const lr = 0.15; // 緩やかな学習率で極端な重み変動を防止
+      // マイルドな学習率（0.05）で多くの人のデータを少しずつ平均化して取り込む
+      const lr = 0.05;
 
       if (predictedRelease && predictedRelease.normFeatures && Math.abs(predictedRelease.time - correctTime) > 0.03) {
         const predF = predictedRelease.normFeatures;
@@ -768,32 +761,29 @@
         }
       } else {
         for (let i = 0; i < 4; i++) {
-          model.weights[i] = Math.min(2.0, model.weights[i] + 0.03 * correctFeatures[i]);
+          model.weights[i] = Math.min(2.0, model.weights[i] + 0.015 * correctFeatures[i]);
         }
       }
 
       model.count += 1;
       learnedInCurrentVideo = true;
       saveSharedModel();
+      return true;
     }
 
     function runDiagnosis(metrics, isAuto = false, learnedMessage = "") {
       if (!metrics) return;
       const { elbowAngle, armpitAngle, shoulderOpenAngle, leanAngle, heightLabel } = metrics;
 
-      const saveBtn = document.getElementById("saveAnglesBtn");
-      saveBtn.disabled = false;
-      saveBtn.textContent = "この日の角度を記録";
-
       const advices = [];
       document.getElementById("panelTitle").textContent = isAuto
         ? "リリース角度計測（AI予測瞬間）"
-        : "リリース角度計測（現在フレーム）";
+        : "リリース角度計測（確定・記録済）";
 
       if (learnedMessage) {
         advices.push({
           type: "good",
-          title: "リリースポイントを学習しました（管理者）",
+          title: "AIのリリース判定を更新しました",
           text: learnedMessage
         });
       }
@@ -851,25 +841,11 @@
         .join("");
     }
 
-    document.getElementById("snapshotBtn").addEventListener("click", () => {
-      if (!isAdmin || learnedInCurrentVideo) return;
-      video.pause();
-      if (!latestMetrics) return;
-      learnFromCorrection(latestFeatures, video.currentTime);
-      const snapBtn = document.getElementById("snapshotBtn");
-      snapBtn.disabled = true;
-      snapBtn.textContent = "この動画は学習済 ✓";
-      const count = sharedModel[throwType].count;
-      runDiagnosis(
-        latestMetrics,
-        false,
-        `現在のフレーム（${video.currentTime.toFixed(2)}s）を正解パターンとして記憶しました（累計 ${count}/${MAX_LEARN_COUNT} 件）。`
-      );
-    });
-
-    // --- 日別角度保存 & 折れ線グラフ描画 ---
+    // --- 「この日の角度を記録」ボタンで保存 ＋ 1動画1回だけAI学習を実行 ---
     document.getElementById("saveAnglesBtn").addEventListener("click", () => {
       if (!latestMetrics) return;
+      video.pause();
+
       const dateVal = document.getElementById("recordDateInput").value || todayStr;
       userData.records.push({
         id: Date.now(),
@@ -879,13 +855,29 @@
         thirdAngle: throwType === "backhand" ? latestMetrics.shoulderOpenAngle : latestMetrics.armpitAngle,
         leanAngle: latestMetrics.leanAngle
       });
+
+      // 1動画につき1回だけリリース位置の学習も実行
+      const didLearn = safeCrowdLearn(latestFeatures, video.currentTime);
+
       chartThrowType = throwType;
       document.querySelectorAll(".chart-type-btn").forEach((b) => {
         b.classList.toggle("active", b.dataset.chartThrow === chartThrowType);
       });
       saveUserData();
+
+      if (didLearn) {
+        const count = sharedModel[throwType].count;
+        runDiagnosis(
+          latestMetrics,
+          false,
+          `記録したリリース位置（${video.currentTime.toFixed(2)}s）をAIの検出基準に学習させました（累計 ${count} 件）。`
+        );
+      } else {
+        runDiagnosis(latestMetrics, false);
+      }
+
       const btn = document.getElementById("saveAnglesBtn");
-      btn.textContent = "記録しました ✓";
+      btn.textContent = didLearn ? "記録＆AI学習完了 ✓" : "角度を記録しました ✓";
       btn.disabled = true;
     });
 
