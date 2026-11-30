@@ -188,6 +188,19 @@
                 <option value="left">左投げ</option>
               </select>
             </div>
+
+            <div class="row">
+              <span style="font-size:0.8rem; color:var(--muted);">コマ送り:</span>
+              <select id="fpsSelect">
+                <option value="auto" selected>自動判定</option>
+                <option value="24">24fps</option>
+                <option value="30">30fps</option>
+                <option value="60">60fps</option>
+                <option value="120">120fps</option>
+                <option value="240">240fps</option>
+              </select>
+              <span id="fpsInfo" style="font-size:0.75rem; color:var(--muted);">動画を再生すると自動判定します（それまでは30fps）</span>
+            </div>
           </div>
         </div>
 
@@ -306,9 +319,10 @@
     const ADMIN_NAME = "中島";
     const ADMIN_PIN = "1118";
 
+    // ※ 学習モデルは localStorage 保存なので「この端末（このブラウザ）」の中だけで共有されます
     const SHARED_MODEL_KEY = "ultimate_shared_release_model_v2";
     const CURRENT_USER_KEY = "ultimate_analyzer_current_user_v2";
-    const MAX_LEARN_COUNT = 200; // チーム全体での学習上限
+    const MAX_LEARN_COUNT = 200; // この端末での学習上限
 
     const defaultSharedModel = () => ({
       backhand: { weights: [1.0, 0.2, 0.3, 0.3], count: 0 },
@@ -320,7 +334,14 @@
     let isAdmin = false;
     let learnedInCurrentVideo = false; // 1動画につき1回だけ学習を実行するロック
 
-    const todayStr = new Date().toISOString().split("T")[0];
+    // 【修正1】toISOString() は UTC なので日本時間の0〜9時に前日になる → ローカル日付で生成
+    function localDateStr(d = new Date()) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+    const todayStr = localDateStr();
     document.getElementById("recordDateInput").value = todayStr;
 
     const defaultUserData = () => ({
@@ -329,6 +350,37 @@
     });
 
     let userData = defaultUserData();
+
+    // 【修正5】旧形式(scores)も含め、記録を安全な形に正規化する（ログイン・復元で共通利用）
+    // 日付は innerHTML に埋め込まれるため、YYYY-MM-DD 形式以外は捨てる（不正JSON対策）
+    function normalizeRecords(data) {
+      const list = Array.isArray(data && data.records)
+        ? data.records
+        : Array.isArray(data && data.scores)
+          ? data.scores
+          : [];
+      const cleaned = [];
+      list.forEach((r, i) => {
+        if (!r) return;
+        const date = String(r.date || "");
+        const elbow = Number(r.elbowAngle);
+        const third = Number(r.thirdAngle);
+        const lean = Number(r.leanAngle);
+        const okType = r.throwType === "backhand" || r.throwType === "forehand";
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !okType) return;
+        if (![elbow, third, lean].every(Number.isFinite)) return;
+        const idNum = Number(r.id);
+        cleaned.push({
+          id: Number.isFinite(idNum) ? idNum : Date.now() + i,
+          date,
+          throwType: r.throwType,
+          elbowAngle: elbow,
+          thirdAngle: third,
+          leanAngle: lean
+        });
+      });
+      return { cleaned, dropped: list.length - cleaned.length };
+    }
 
     function saveSharedModel() {
       localStorage.setItem(SHARED_MODEL_KEY, JSON.stringify(sharedModel));
@@ -362,16 +414,8 @@
         if (!isAdmin && parsed.pin && parsed.pin !== pin) {
           return alert("パスコードが一致しません");
         }
-        if (!parsed.records && parsed.scores) {
-          parsed.records = parsed.scores.map((s) => ({
-            id: s.id,
-            date: s.date,
-            throwType: s.throwType,
-            elbowAngle: s.elbowAngle,
-            thirdAngle: s.thirdAngle,
-            leanAngle: s.leanAngle
-          }));
-        }
+        parsed.records = normalizeRecords(parsed).cleaned;
+        delete parsed.scores;
         userData = parsed;
       } else {
         userData = defaultUserData();
@@ -453,6 +497,66 @@
     let frameHistory = [];
     let predictedRelease = null;
 
+    // 【修正2】コマ送りを動画のfpsに合わせる（以前は 1/30 秒固定で、120〜240fps動画だと数コマ飛んでいた）
+    const COMMON_FPS = [24, 25, 30, 50, 60, 100, 120, 240];
+    let estimatedFps = null;
+    let fpsSamples = [];
+    let lastMediaTime = null;
+
+    function snapFps(raw) {
+      let best = null;
+      let bestErr = Infinity;
+      for (const f of COMMON_FPS) {
+        const err = Math.abs(raw - f) / f;
+        if (err < bestErr) { bestErr = err; best = f; }
+      }
+      return bestErr <= 0.08 ? best : Math.round(raw);
+    }
+
+    function updateFpsInfo() {
+      const sel = document.getElementById("fpsSelect").value;
+      const info = document.getElementById("fpsInfo");
+      if (sel !== "auto") {
+        info.textContent = `${sel}fps で1コマずつ進みます`;
+      } else if (estimatedFps) {
+        info.textContent = `自動判定: ${estimatedFps}fps`;
+      } else {
+        info.textContent = "動画を再生すると自動判定します（それまでは30fps）";
+      }
+    }
+
+    function getFps() {
+      const sel = document.getElementById("fpsSelect").value;
+      if (sel !== "auto") return Number(sel);
+      return estimatedFps || 30;
+    }
+
+    function onVideoFrame(now, meta) {
+      if (lastMediaTime !== null && !video.paused) {
+        const d = meta.mediaTime - lastMediaTime;
+        if (d > 0.0005 && d < 0.2) {
+          fpsSamples.push(d);
+          if (fpsSamples.length > 90) fpsSamples.shift();
+          if (fpsSamples.length >= 10) {
+            // 再生中にコマ落ちがあっても最短間隔=本来のフレーム間隔に近いので、下位10%を採用
+            const sorted = [...fpsSamples].sort((a, b) => a - b);
+            const d10 = sorted[Math.floor(sorted.length * 0.1)];
+            const fps = snapFps(1 / d10);
+            if (fps !== estimatedFps) {
+              estimatedFps = fps;
+              updateFpsInfo();
+            }
+          }
+        }
+      }
+      lastMediaTime = meta.mediaTime;
+      video.requestVideoFrameCallback(onVideoFrame);
+    }
+    if ("requestVideoFrameCallback" in HTMLVideoElement.prototype) {
+      video.requestVideoFrameCallback(onVideoFrame);
+    }
+    document.getElementById("fpsSelect").addEventListener("change", updateFpsInfo);
+
     function updateLearnerUI() {
       const current = sharedModel[throwType];
       const totalCount = sharedModel.backhand.count + sharedModel.forehand.count;
@@ -460,7 +564,7 @@
       const wStr = current.weights.map((v) => v.toFixed(2)).join(", ");
       document.getElementById("weightDebugText").textContent = isAdmin
         ? `重み w=[${wStr}]`
-        : `チーム共有AI学習済み（${current.count}件反映）`;
+        : `この端末のAI学習（${current.count}件反映）`;
     }
 
     document.getElementById("resetLearnBtn").addEventListener("click", () => {
@@ -525,6 +629,11 @@
       video.src = URL.createObjectURL(file);
       placeholder.style.display = "none";
       resetTracking();
+      // 動画が変わったのでfps判定もやり直す
+      estimatedFps = null;
+      fpsSamples = [];
+      lastMediaTime = null;
+      updateFpsInfo();
       video.onloadedmetadata = () => {
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
@@ -602,21 +711,18 @@
       releaseBanner.style.display = "block";
     });
 
-    document.getElementById("prevFrameBtn").addEventListener("click", () => {
+    function stepFrame(dir) {
       if (!video.src) return;
       video.pause();
-      releaseBanner.textContent = "手動コマ送り調整中（記録ボタンでAIも学習）";
+      const fps = getFps();
+      releaseBanner.textContent = `手動コマ送り調整中（${fps}fps／記録ボタンでAIも学習）`;
       releaseBanner.style.display = "block";
-      video.currentTime = Math.max(0, video.currentTime - 1 / 30);
-    });
+      const target = video.currentTime + dir / fps;
+      video.currentTime = Math.min(video.duration || target, Math.max(0, target));
+    }
 
-    document.getElementById("nextFrameBtn").addEventListener("click", () => {
-      if (!video.src) return;
-      video.pause();
-      releaseBanner.textContent = "手動コマ送り調整中（記録ボタンでAIも学習）";
-      releaseBanner.style.display = "block";
-      video.currentTime = Math.min(video.duration, video.currentTime + 1 / 30);
-    });
+    document.getElementById("prevFrameBtn").addEventListener("click", () => stepFrame(-1));
+    document.getElementById("nextFrameBtn").addEventListener("click", () => stepFrame(1));
 
     document.querySelectorAll(".speed-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -676,6 +782,7 @@
       const armpitAngle = calcAngle3D(throwHip, throwShoulder, elbow);
       const shoulderOpenAngle = calcAngle3D(oppShoulder, throwShoulder, elbow);
 
+      // 体幹の傾き：肩-腰ラインが鉛直方向から何度ずれているか（向きは区別しない＝前傾/後傾/横傾きの合算）
       const dx = throwShoulder.x - throwHip.x;
       const dy = throwHip.y - throwShoulder.y;
       const dz = throwShoulder.z - throwHip.z;
@@ -805,10 +912,11 @@
               : "体が被りすぎています。踏み込み足を半歩外へ調整してください。"
           });
         }
+        // 【修正4】傾きの向き（前/後/横）は計測できないので、断定的な前後のアドバイスをやめて中立の表現に変更
         advices.push(
           leanAngle >= 12 && leanAngle <= 30
-            ? { type: "good", title: `体幹の傾き: ${leanAngle}° / 打点: ${heightLabel}`, text: "前足に体重が乗り、ノーズダウンしにくい姿勢です。" }
-            : { type: "warn", title: `体幹の傾き: ${leanAngle}°（目安: 12°〜30°）`, text: leanAngle < 12 ? "重心が後ろに残っています。前足へ踏み込みましょう。" : "頭が突っ込みすぎています。" }
+            ? { type: "good", title: `体幹の傾き: ${leanAngle}° / 打点: ${heightLabel}`, text: "体幹の傾きが目安の範囲内です（向きは判定していません）。" }
+            : { type: "warn", title: `体幹の傾き: ${leanAngle}°（目安: 12°〜30°）`, text: leanAngle < 12 ? "体幹がほぼ直立しています。踏み込みに合わせて、体を投げる方向へ預ける余地がないか確認しましょう。" : "体幹の傾きが大きめです。動画を見て、傾きの向きが意図したものか確認してください。" }
         );
       } else {
         if (elbowAngle >= 120 && elbowAngle <= 155) {
@@ -829,11 +937,22 @@
             text: armpitAngle > 55 ? "腕が体から離れすぎています。脇を軽く締めて腰の回転と連動させましょう。" : "リリース空間を少し外側に作ってください。"
           });
         }
-        advices.push({
-          type: "good",
-          title: `体幹の傾き: ${leanAngle}° / 打点: ${heightLabel}`,
-          text: heightLabel === "ロー(腰下)" ? "IOや低いブレイクスローに有効な打点です。" : "OIで風に乗せるロング軌道とも相性が良い姿勢です。"
-        });
+        // 【修正3】サイド(フォア)の体幹評価が常に「good」になっていた → しきい値で判定（目安は暫定）
+        const leanOk = leanAngle >= 10 && leanAngle <= 35;
+        const baseText = heightLabel === "ロー(腰下)"
+          ? "IOや低いブレイクスローに有効な打点です。"
+          : "OIで風に乗せるロング軌道とも相性が良い打点です。";
+        advices.push(
+          leanOk
+            ? { type: "good", title: `体幹の傾き: ${leanAngle}°（目安: 10°〜35°） / 打点: ${heightLabel}`, text: baseText }
+            : {
+                type: "warn",
+                title: `体幹の傾き: ${leanAngle}°（目安: 10°〜35°） / 打点: ${heightLabel}`,
+                text: (leanAngle < 10
+                  ? "体幹がほぼ直立しています。"
+                  : "体幹の傾きが大きめです。") + baseText
+              }
+        );
       }
 
       document.getElementById("adviceContainer").innerHTML = advices
@@ -1025,10 +1144,11 @@
       });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `throw-angles-${currentUser}-${todayStr}.json`;
+      a.download = `throw-angles-${currentUser}-${localDateStr()}.json`;
       a.click();
     });
 
+    // 【修正5】復元：旧形式(scores)でも落ちないよう正規化。パスコードは復元ファイルで上書きしない
     document.getElementById("importDataInput").addEventListener("change", (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -1036,17 +1156,31 @@
       reader.onload = () => {
         try {
           const imported = JSON.parse(reader.result);
-          if (imported.data && (imported.data.records || imported.data.scores)) {
-            userData = imported.data;
-            saveUserData();
-            alert("データを復元しました！");
+          if (!imported || !imported.data || !(imported.data.records || imported.data.scores)) {
+            alert("復元できる記録が見つかりませんでした");
+            return;
           }
+          if (!currentUser) {
+            alert("先にログインしてください");
+            return;
+          }
+          const { cleaned, dropped } = normalizeRecords(imported.data);
+          userData = { pin: userData.pin || "", records: cleaned };
+          saveUserData();
+          alert(
+            dropped > 0
+              ? `データを復元しました（${cleaned.length}件）。形式が不正な${dropped}件は除外しました。`
+              : `データを復元しました！（${cleaned.length}件）`
+          );
         } catch {
           alert("無効なJSONファイルです");
         }
       };
       reader.readAsText(file);
+      e.target.value = ""; // 同じファイルを続けて選んでも反応するように
     });
+
+    updateFpsInfo();
   </script>
 </body>
 </html>
