@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ultimate Throw Form Analyzer Pro</title>
+  <link rel="modulepreload" href="./libs/vision_bundle.mjs" />
+  <link rel="preload" href="./libs/wasm/vision_wasm_internal.wasm" as="fetch" crossorigin />
+  <link rel="preload" href="./libs/pose_landmarker_lite.task" as="fetch" crossorigin />
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --text: #f8fafc; --muted: #94a3b8;
+      --accent: #38bdf8; --accent-hover: #0284c7; --good: #22c55e; --warn: #eab308; --bad: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; padding: 16px; }
+    .container { max-width: 1120px; margin: 0 auto; }
+
+    /* ヘッダー & ナビゲーション */
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #334155;
+    }
+    h1 { font-size: 1.3rem; font-weight: 700; color: var(--accent); }
+    .badge-group { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .status-badge { font-size: 0.78rem; padding: 4px 10px; border-radius: 999px; background: #334155; color: var(--muted); }
+    .status-badge.ready { background: rgba(34, 197, 94, 0.2); color: var(--good); }
+    .status-badge.user { background: rgba(56, 189, 248, 0.2); color: var(--accent); font-weight: 700; cursor: pointer; }
+    .status-badge.error { background: rgba(239, 68, 68, 0.2); color: var(--bad); }
+
+    .main-tabs {
+      display: flex; gap: 8px; margin-bottom: 16px;
+    }
+    .main-tab-btn {
+      background: var(--panel); color: var(--muted); border: 1px solid #334155;
+      padding: 9px 18px; border-radius: 10px; font-size: 0.9rem; font-weight: 700; cursor: pointer;
+    }
+    .main-tab-btn.active {
+      background: var(--accent); color: #0f172a; border-color: var(--accent);
+    }
+
+    /* ログインモーダル */
+    .login-overlay {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.88);
+      display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px;
+    }
+    .login-box {
+      background: var(--panel); border: 1px solid #334155; border-radius: 14px;
+      padding: 24px; max-width: 420px; width: 100%;
+    }
+    .login-box h2 { color: var(--accent); font-size: 1.2rem; margin-bottom: 8px; }
+    .login-box p { color: var(--muted); font-size: 0.85rem; margin-bottom: 16px; }
+    .input-group { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+    input[type="text"], input[type="password"], input[type="date"] {
+      background: #0f172a; border: 1px solid #475569; color: var(--text);
+      padding: 10px 12px; border-radius: 8px; font-size: 0.9rem; width: 100%;
+    }
+    .saved-users { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .user-chip {
+      background: #0f172a; border: 1px solid #475569; color: var(--text);
+      padding: 5px 10px; border-radius: 999px; font-size: 0.8rem; cursor: pointer;
+    }
+    .user-chip:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* メインレイアウト */
+    .grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--panel); border-radius: 12px; padding: 16px; border: 1px solid #334155; }
+
+    .stage { position: relative; width: 100%; background: #020617; border-radius: 8px; overflow: hidden; aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; }
+    video, canvas#overlayCanvas { position: absolute; width: 100%; height: 100%; object-fit: contain; }
+    canvas#overlayCanvas { pointer-events: none; }
+    .placeholder-text { color: var(--muted); font-size: 0.9rem; text-align: center; padding: 20px; }
+
+    .release-banner {
+      position: absolute; top: 10px; left: 10px;
+      background: rgba(15, 23, 42, 0.88); border: 1px solid var(--accent);
+      color: var(--accent); font-size: 0.78rem; font-weight: 700;
+      padding: 4px 10px; border-radius: 6px; display: none;
+    }
+
+    .controls { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, label.btn {
+      background: #334155; color: var(--text); border: none; padding: 8px 12px;
+      border-radius: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    button:hover, label.btn:hover { background: #475569; }
+    button.active { background: var(--accent); color: #0f172a; }
+    button.primary { background: var(--accent); color: #0f172a; }
+    button.learn-btn { background: var(--good); color: #052e16; }
+    button.learn-btn:hover { background: #16a34a; color: #fff; }
+    input[type="file"] { display: none; }
+    select { background: #334155; color: var(--text); border: 1px solid #475569; padding: 7px 10px; border-radius: 8px; font-size: 0.85rem; }
+
+    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #0f172a; padding: 4px; border-radius: 10px; margin-bottom: 14px; }
+    .mode-btn { justify-content: center; background: transparent; color: var(--muted); padding: 8px; }
+    .mode-btn.active { background: var(--accent); color: #0f172a; }
+
+    /* スコアカード & メトリクス */
+    .score-banner {
+      background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
+      border: 1px solid #1d4ed8; border-radius: 10px; padding: 12px 14px;
+      margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .score-num { font-size: 1.8rem; font-weight: 800; color: var(--accent); line-height: 1.1; }
+    .score-sub { font-size: 0.75rem; color: var(--muted); }
+
+    .metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .metric-box { background: #0f172a; padding: 8px; border-radius: 8px; text-align: center; }
+    .metric-label { font-size: 0.7rem; color: var(--muted); }
+    .metric-val { font-size: 1.1rem; font-weight: 700; color: var(--accent); margin-top: 2px; }
+
+    .advice-list { display: flex; flex-direction: column; gap: 8px; }
+    .advice-item { background: #0f172a; border-left: 4px solid var(--accent); padding: 9px 12px; border-radius: 6px; font-size: 0.83rem; }
+    .advice-item.good { border-left-color: var(--good); }
+    .advice-item.warn { border-left-color: var(--warn); }
+    .advice-item.bad { border-left-color: var(--bad); }
+    .advice-title { font-weight: 700; margin-bottom: 2px; }
+
+    .learn-footer {
+      margin-top: 12px; padding-top: 10px; border-top: 1px solid #334155;
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.75rem; color: var(--muted);
+    }
+
+    /* グラフタブ専用 */
+    .chart-wrapper {
+      background: #0f172a; border-radius: 10px; padding: 14px; margin-top: 12px;
+      border: 1px solid #334155;
+    }
+    canvas#scoreChart {
+      width: 100%; height: 280px; display: block;
+    }
+    .legend {
+      display: flex; gap: 16px; font-size: 0.82rem; margin-bottom: 8px; align-items: center;
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+    .history-table {
+      width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 0.83rem;
+    }
+    .history-table th, .history-table td {
+      padding: 8px 10px; border-bottom: 1px solid #334155; text-align: left;
+    }
+    .history-table th { color: var(--muted); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <!-- 個人ログイン画面 -->
+  <div id="loginOverlay" class="login-overlay">
+    <div class="login-box">
+      <h2>プレイヤーログイン</h2>
+      <p>個人ごとのリリース学習データと日別スコア推移を保存します。</p>
+      <div class="input-group">
+        <input type="text" id="loginNameInput" placeholder="プレイヤー名（例: 背番号）" />
+        <input type="password" id="loginPinInput" placeholder="パスコード（任意・4桁など）" />
+      </div>
+      <button id="loginSubmitBtn" class="primary" style="width:100%; justify-content:center; padding:10px;">ログインして開始</button>
+      <div id="savedUsersArea" style="margin-top:14px; display:none;">
+        <div style="font-size:0.78rem; color:var(--muted);">登録済みアカウント（タップで選択）:</div>
+        <div id="savedUsersList" class="saved-users"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <header>
+      <h1>Ultimate Throw Form Analyzer</h1>
+      <div class="badge-group">
+        <span id="currentUserBadge" class="status-badge user" title="クリックでアカウント切替">未ログイン</span>
+        <span id="learnStatsBadge" class="status-badge">学習: 0件</span>
+        <span id="modelStatus" class="status-badge">AI起動中...</span>
+      </div>
+    </header>
+
+    <!-- メインタブ切替 -->
+    <div class="main-tabs">
+      <button class="main-tab-btn active" data-tab="analyzerTab">フォーム解析＆採点</button>
+      <button class="main-tab-btn" data-tab="progressTab">成長グラフ（日別推移）</button>
+    </div>
+
+    <!-- タブ1: フォーム解析 -->
+    <div id="analyzerTab" class="tab-content">
+      <div class="grid">
+        <div class="card">
+          <div class="stage">
+            <p id="placeholder" class="placeholder-text">「動画を選択」からスロー動画（MP4 / MOV）を読み込んでください</p>
+            <video id="video" playsinline muted></video>
+            <canvas id="overlayCanvas"></canvas>
+            <div id="releaseBanner" class="release-banner">自動検出リリース瞬間</div>
+          </div>
+
+          <div class="controls">
+            <div class="row">
+              <label class="btn primary">
+                動画を選択
+                <input type="file" id="videoInput" accept="video/*" />
+              </label>
+              <button id="playPauseBtn">再生 / 一時停止</button>
+              <button id="prevFrameBtn">-1コマ</button>
+              <button id="nextFrameBtn">+1コマ</button>
+              <button id="jumpReleaseBtn" style="display:none;">検出位置へ</button>
+            </div>
+
+            <div class="row">
+              <span style="font-size:0.8rem; color:var(--muted);">速度:</span>
+              <button class="speed-btn" data-speed="2.0">2.0x</button>
+              <button class="speed-btn active" data-speed="1.0">1.0x</button>
+              <button class="speed-btn" data-speed="0.5">0.5x</button>
+              <button class="speed-btn" data-speed="0.25">0.25x</button>
+
+              <span style="font-size:0.8rem; color:var(--muted); margin-left:auto;">利き腕:</span>
+              <select id="handSelect">
+                <option value="right">右投げ</option>
+                <option value="left">左投げ</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="mode-switch">
+            <button class="mode-btn active" data-throw="backhand">バックハンド</button>
+            <button class="mode-btn" data-throw="forehand">サイド（フォア）</button>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
+            <h2 id="panelTitle" style="font-size:0.95rem;">スロー評価（再生完了で自動採点）</h2>
+            <button id="snapshotBtn" class="learn-btn" style="padding:6px 10px; font-size:0.78rem;">この瞬間を採点＆学習</button>
+          </div>
+
+          <!-- スコア表示＆保存バー -->
+          <div class="score-banner">
+            <div>
+              <div class="score-sub">フォーム総合スコア</div>
+              <div id="formScoreVal" class="score-num">-- <span style="font-size:0.9rem; font-weight:500;">/ 100点</span></div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-end;">
+              <input type="date" id="recordDateInput" style="padding:4px 8px; font-size:0.78rem; width:auto;" />
+              <button id="saveScoreBtn" class="primary" style="padding:6px 12px; font-size:0.8rem;" disabled>この日の記録に保存</button>
+            </div>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <div class="metric-label">肘の角度 (3D)</div>
+              <div id="elbowAngleVal" class="metric-val">--°</div>
+            </div>
+            <div class="metric-box">
+              <div id="thirdMetricLabel" class="metric-label">肩の水平展開角</div>
+              <div id="thirdMetricVal" class="metric-val">--°</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">体幹の傾き</div>
+              <div id="leanAngleVal" class="metric-val">--°</div>
+            </div>
+          </div>
+
+          <div id="adviceContainer" class="advice-list">
+            <div class="advice-item">
+              <div class="advice-title">解析待機中</div>
+              <div>動画を最後まで再生すると自動でリリース瞬間を検出し、100点満点で採点します。「この日の記録に保存」でグラフに反映されます。</div>
+            </div>
+          </div>
+
+          <div class="learn-footer">
+            <span id="weightDebugText">重み: 初期値</span>
+            <button id="resetLearnBtn" style="padding:4px 8px; font-size:0.72rem; background:#1e293b; border:1px solid #475569;">学習リセット</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- タブ2: 成長グラフ（日別推移） -->
+    <div id="progressTab" class="tab-content" style="display:none;">
+      <div class="card">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+          <div>
+            <h2 style="font-size:1.1rem;">日別スロースコア推移</h2>
+            <p style="font-size:0.82rem; color:var(--muted);">日ごとの平均スコアの推移を表示します（同日に複数回記録した場合は平均値でプロット）</p>
+          </div>
+          <div class="row">
+            <button id="exportDataBtn" style="font-size:0.78rem;">データ書き出し(JSON)</button>
+            <label class="btn" style="font-size:0.78rem;">
+              データ復元
+              <input type="file" id="importDataInput" accept=".json" />
+            </label>
+          </div>
+        </div>
+
+        <div class="chart-wrapper">
+          <div class="legend">
+            <span><i class="dot" style="background:#38bdf8;"></i>バックハンド平均点</span>
+            <span><i class="dot" style="background:#22c55e;"></i>サイド（フォア）平均点</span>
+          </div>
+          <canvas id="scoreChart"></canvas>
+        </div>
+
+        <h3 style="font-size:0.95rem; margin-top:18px;">記録履歴一覧</h3>
+        <div style="overflow-x:auto;">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>日付</th>
+                <th>種別</th>
+                <th>スコア</th>
+                <th>肘角度</th>
+                <th>肩/脇角度</th>
+                <th>体幹傾き</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      PoseLandmarker,
+      FilesetResolver,
+      DrawingUtils
+    } from "./libs/vision_bundle.mjs";
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    // 今日の日付をデフォルトセット
+    const todayStr = new Date().toISOString().split("T")[0];
+    document.getElementById("recordDateInput").value = todayStr;
+
+    // --- 1. 個人アカウント管理システム ---
+    const USERS_INDEX_KEY = "ultimate_analyzer_users_v1";
+    const CURRENT_USER_KEY = "ultimate_analyzer_current_user";
+    let currentUser = null;
+
+    const defaultUserData = () => ({
+      pin: "",
+      learner: {
+        backhand: { weights: [1.0, 0.2, 0.3, 0.3], count: 0 },
+        forehand: { weights: [1.0, 0.3, 0.2, 0.3], count: 0 }
+      },
+      scores: [] // { id, date, throwType, score, elbowAngle, thirdAngle, leanAngle }
+    });
+
+    let userData = defaultUserData();
+
+    function getAllUsers() {
+      return JSON.parse(localStorage.getItem(USERS_INDEX_KEY)) || [];
+    }
+
+    function saveUserData() {
+      if (!currentUser) return;
+      localStorage.setItem(`ultimate_user_data_${currentUser}`, JSON.stringify(userData));
+      updateLearnerUI();
+      renderChartAndHistory();
+    }
+
+    function loginAs(username, pin = "") {
+      const cleanName = username.trim();
+      if (!cleanName) return alert("プレイヤー名を入力してください");
+
+      const users = getAllUsers();
+      const storedRaw = localStorage.getItem(`ultimate_user_data_${cleanName}`);
+
+      if (storedRaw) {
+        const parsed = JSON.parse(storedRaw);
+        if (parsed.pin && parsed.pin !== pin) {
+          return alert("パスコードが一致しません");
+        }
+        userData = parsed;
+      } else {
+        userData = defaultUserData();
+        userData.pin = pin;
+        if (!users.includes(cleanName)) {
+          users.push(cleanName);
+          localStorage.setItem(USERS_INDEX_KEY, JSON.stringify(users));
+        }
+      }
+
+      currentUser = cleanName;
+      localStorage.setItem(CURRENT_USER_KEY, currentUser);
+      document.getElementById("currentUserBadge").textContent = `プレイヤー: ${currentUser} (切替)`;
+      document.getElementById("loginOverlay").style.display = "none";
+      saveUserData();
+    }
+
+    function renderSavedUsersChips() {
+      const users = getAllUsers();
+      const area = document.getElementById("savedUsersArea");
+      const list = document.getElementById("savedUsersList");
+      if (users.length === 0) {
+        area.style.display = "none";
+        return;
+      }
+      area.style.display = "block";
+      list.innerHTML = users
+        .map((u) => `<span class="user-chip" data-user="${u}">${u}</span>`)
+        .join("");
+      list.querySelectorAll(".user-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          document.getElementById("loginNameInput").value = chip.dataset.user;
+        });
+      });
+    }
+
+    document.getElementById("loginSubmitBtn").addEventListener("click", () => {
+      loginAs(
+        document.getElementById("loginNameInput").value,
+        document.getElementById("loginPinInput").value
+      );
+    });
+
+    document.getElementById("currentUserBadge").addEventListener("click", () => {
+      renderSavedUsersChips();
+      document.getElementById("loginNameInput").value = currentUser || "";
+      document.getElementById("loginPinInput").value = "";
+      document.getElementById("loginOverlay").style.display = "flex";
+    });
+
+    // 自動ログイン復元
+    const lastUser = localStorage.getItem(CURRENT_USER_KEY);
+    if (lastUser && localStorage.getItem(`ultimate_user_data_${lastUser}`)) {
+      const parsed = JSON.parse(localStorage.getItem(`ultimate_user_data_${lastUser}`));
+      if (!parsed.pin) {
+        loginAs(lastUser, "");
+      } else {
+        renderSavedUsersChips();
+        document.getElementById("loginNameInput").value = lastUser;
+      }
+    } else {
+      renderSavedUsersChips();
+    }
+
+    // --- 2. メインタブ切替 ---
+    document.querySelectorAll(".main-tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".main-tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const target = btn.dataset.tab;
+        document.querySelectorAll(".tab-content").forEach((c) => (c.style.display = "none"));
+        document.getElementById(target).style.display = "block";
+        if (target === "progressTab") renderChartAndHistory();
+      });
+    });
+
+    // --- 3. 骨格検出＆フォーム解析 ---
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("overlayCanvas");
+    const ctx = canvas.getContext("2d");
+    const modelStatus = document.getElementById("modelStatus");
+    const placeholder = document.getElementById("placeholder");
+    const releaseBanner = document.getElementById("releaseBanner");
+    const jumpReleaseBtn = document.getElementById("jumpReleaseBtn");
+
+    let poseLandmarker = null;
+    let lastVideoTime = -1;
+    let latestMetrics = null;
+    let latestFeatures = null;
+    let latestCalculatedScore = null;
+    let throwType = "backhand";
+
+    let prevWrist = null;
+    let prevSpeed = 0;
+    let prevTime = null;
+    let frameHistory = [];
+    let predictedRelease = null;
+
+    function updateLearnerUI() {
+      const current = userData.learner[throwType];
+      const totalCount = userData.learner.backhand.count + userData.learner.forehand.count;
+      document.getElementById("learnStatsBadge").textContent = `学習: 計${totalCount}件`;
+      const wStr = current.weights.map((v) => v.toFixed(2)).join(", ");
+      document.getElementById("weightDebugText").textContent = `重み w=[${wStr}]`;
+    }
+
+    document.getElementById("resetLearnBtn").addEventListener("click", () => {
+      userData.learner = defaultUserData().learner;
+      saveUserData();
+    });
+
+    async function initPose() {
+      try {
+        const vision = await FilesetResolver.forVisionTasks("./libs/wasm");
+        poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: "./libs/pose_landmarker_lite.task",
+            delegate: "CPU"
+          },
+          runningMode: "VIDEO",
+          numPoses: 1
+        });
+        modelStatus.textContent = "AI準備完了";
+        modelStatus.classList.add("ready");
+      } catch (err) {
+        console.error(err);
+        modelStatus.textContent = "エラー: " + err.message;
+        modelStatus.classList.add("error");
+      }
+    }
+    initPose();
+
+    function resetTracking() {
+      prevWrist = null;
+      prevSpeed = 0;
+      prevTime = null;
+      frameHistory = [];
+      predictedRelease = null;
+      releaseBanner.style.display = "none";
+      jumpReleaseBtn.style.display = "none";
+      document.getElementById("panelTitle").textContent = "スロー評価（再生完了で自動採点）";
+    }
+
+    document.querySelectorAll(".mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".mode-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        throwType = btn.dataset.throw;
+        document.getElementById("thirdMetricLabel").textContent =
+          throwType === "backhand" ? "肩の水平展開角" : "脇の開き角";
+        updateLearnerUI();
+        if (latestMetrics) runDiagnosis(latestMetrics, false);
+      });
+    });
+
+    document.getElementById("videoInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      video.src = URL.createObjectURL(file);
+      placeholder.style.display = "none";
+      resetTracking();
+      video.onloadedmetadata = () => {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        video.currentTime = 0;
+        setTimeout(() => { lastVideoTime = -1; }, 100);
+      };
+    });
+
+    document.getElementById("playPauseBtn").addEventListener("click", () => {
+      if (!video.src) return;
+      if (video.paused) {
+        if (video.currentTime >= video.duration - 0.05 || video.currentTime === 0) resetTracking();
+        video.play();
+      } else {
+        video.pause();
+      }
+    });
+
+    function predictBestReleaseFrame() {
+      if (frameHistory.length === 0) return null;
+      const weights = userData.learner[throwType].weights;
+      const maxSpeed = Math.max(...frameHistory.map((f) => f.features[0]), 0.001);
+      const maxAccel = Math.max(...frameHistory.map((f) => Math.abs(f.features[1])), 0.001);
+
+      let bestFrame = null;
+      let bestScore = -Infinity;
+
+      for (const frame of frameHistory) {
+        const normX = [
+          frame.features[0] / maxSpeed,
+          frame.features[1] / maxAccel,
+          frame.features[2],
+          frame.features[3]
+        ];
+        frame.normFeatures = normX;
+        const score =
+          weights[0] * normX[0] +
+          weights[1] * normX[1] +
+          weights[2] * normX[2] +
+          weights[3] * normX[3];
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestFrame = frame;
+        }
+      }
+      return bestFrame;
+    }
+
+    video.addEventListener("ended", () => {
+      const best = predictBestReleaseFrame();
+      if (best) {
+        predictedRelease = best;
+        video.currentTime = best.time;
+        latestMetrics = best.metrics;
+        latestFeatures = best.normFeatures;
+        updateMetricDisplay(best.metrics);
+        runDiagnosis(best.metrics, true);
+        releaseBanner.textContent = `AI予測リリース瞬間 (${best.time.toFixed(2)}s)`;
+        releaseBanner.style.display = "block";
+        jumpReleaseBtn.style.display = "inline-flex";
+      } else if (latestMetrics) {
+        runDiagnosis(latestMetrics, false);
+      }
+    });
+
+    jumpReleaseBtn.addEventListener("click", () => {
+      if (!predictedRelease) return;
+      video.pause();
+      video.currentTime = predictedRelease.time;
+      latestMetrics = predictedRelease.metrics;
+      updateMetricDisplay(predictedRelease.metrics);
+      runDiagnosis(predictedRelease.metrics, true);
+      releaseBanner.textContent = `AI予測リリース瞬間 (${predictedRelease.time.toFixed(2)}s)`;
+      releaseBanner.style.display = "block";
+    });
+
+    document.getElementById("prevFrameBtn").addEventListener("click", () => {
+      if (!video.src) return;
+      video.pause();
+      releaseBanner.textContent = "手動調整中（採点＆学習ボタンで記憶）";
+      releaseBanner.style.display = "block";
+      video.currentTime = Math.max(0, video.currentTime - 1 / 30);
+    });
+
+    document.getElementById("nextFrameBtn").addEventListener("click", () => {
+      if (!video.src) return;
+      video.pause();
+      releaseBanner.textContent = "手動調整中（採点＆学習ボタンで記憶）";
+      releaseBanner.style.display = "block";
+      video.currentTime = Math.min(video.duration, video.currentTime + 1 / 30);
+    });
+
+    document.querySelectorAll(".speed-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".speed-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        video.playbackRate = parseFloat(btn.dataset.speed);
+      });
+    });
+
+    function calcAngle3D(a, b, c) {
+      const v1 = { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z };
+      const v2 = { x: c.x - b.x, y: c.y - b.y, z: c.z - b.z };
+      const dot = v1.x * v2.x + v1.y * v2.y + v1.z * v2.z;
+      const mag1 = Math.hypot(v1.x, v1.y, v1.z);
+      const mag2 = Math.hypot(v2.x, v2.y, v2.z);
+      if (mag1 === 0 || mag2 === 0) return 0;
+      const cosTheta = Math.min(1, Math.max(-1, dot / (mag1 * mag2)));
+      return Math.round((Math.acos(cosTheta) * 180) / Math.PI);
+    }
+
+    function renderLoop() {
+      if (poseLandmarker && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+        const currentTime = video.currentTime;
+        lastVideoTime = currentTime;
+        const result = poseLandmarker.detectForVideo(video, performance.now());
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (result.landmarks && result.landmarks.length > 0) {
+          const lm2D = result.landmarks[0];
+          const lm3D = (result.worldLandmarks && result.worldLandmarks.length > 0)
+            ? result.worldLandmarks[0]
+            : lm2D;
+
+          const drawingUtils = new DrawingUtils(ctx);
+          drawingUtils.drawConnectors(lm2D, PoseLandmarker.POSE_CONNECTIONS, {
+            color: "#38bdf8",
+            lineWidth: 3
+          });
+          drawingUtils.drawLandmarks(lm2D, { color: "#f8fafc", radius: 4 });
+
+          analyzePose3D(lm3D, currentTime);
+        }
+      }
+      requestAnimationFrame(renderLoop);
+    }
+    requestAnimationFrame(renderLoop);
+
+    function analyzePose3D(lm, currentTime) {
+      const isRight = document.getElementById("handSelect").value === "right";
+      const throwShoulder = isRight ? lm[12] : lm[11];
+      const oppShoulder = isRight ? lm[11] : lm[12];
+      const elbow = isRight ? lm[14] : lm[13];
+      const wrist = isRight ? lm[16] : lm[15];
+      const throwHip = isRight ? lm[24] : lm[23];
+
+      const elbowAngle = calcAngle3D(throwShoulder, elbow, wrist);
+      const armpitAngle = calcAngle3D(throwHip, throwShoulder, elbow);
+      const shoulderOpenAngle = calcAngle3D(oppShoulder, throwShoulder, elbow);
+
+      const dx = throwShoulder.x - throwHip.x;
+      const dy = throwHip.y - throwShoulder.y;
+      const dz = throwShoulder.z - throwHip.z;
+      const horizDist = Math.hypot(dx, dz);
+      const leanAngle = Math.round(Math.atan2(horizDist, Math.abs(dy)) * (180 / Math.PI));
+
+      let heightLabel = "ミドル(腹〜胸)";
+      if (wrist.y < throwShoulder.y - 0.05) heightLabel = "ハイ(肩上)";
+      else if (wrist.y > throwHip.y) heightLabel = "ロー(腰下)";
+
+      const metrics = { elbowAngle, armpitAngle, shoulderOpenAngle, leanAngle, heightLabel };
+      latestMetrics = metrics;
+      updateMetricDisplay(metrics);
+
+      let speed = 0;
+      let accel = 0;
+      if (prevWrist && prevTime !== null) {
+        const dt = currentTime - prevTime;
+        if (dt > 0 && dt < 0.25) {
+          const dist = Math.hypot(wrist.x - prevWrist.x, wrist.y - prevWrist.y, wrist.z - prevWrist.z);
+          speed = dist / dt;
+          accel = (speed - prevSpeed) / dt;
+        }
+      }
+      const elbowExtNorm = elbowAngle / 180.0;
+      const reachDist = Math.min(1.0, Math.hypot(wrist.x - throwShoulder.x, wrist.z - throwShoulder.z));
+      const rawFeatures = [speed, accel, elbowExtNorm, reachDist];
+
+      if (!video.paused) {
+        frameHistory.push({
+          time: currentTime,
+          features: rawFeatures,
+          normFeatures: [Math.min(1, speed / 3), Math.max(-1, Math.min(1, accel / 15)), elbowExtNorm, reachDist],
+          metrics: { ...metrics }
+        });
+      } else {
+        const nearest = frameHistory.reduce((prev, curr) =>
+          Math.abs(curr.time - currentTime) < Math.abs(prev.time - currentTime) ? curr : prev,
+          { time: -999, normFeatures: [0.5, 0, elbowExtNorm, reachDist] }
+        );
+        latestFeatures = Math.abs(nearest.time - currentTime) < 0.15
+          ? nearest.normFeatures
+          : [0.5, 0, elbowExtNorm, reachDist];
+      }
+
+      prevWrist = { x: wrist.x, y: wrist.y, z: wrist.z };
+      prevSpeed = speed;
+      prevTime = currentTime;
+    }
+
+    function updateMetricDisplay(m) {
+      document.getElementById("elbowAngleVal").textContent = `${m.elbowAngle}°`;
+      document.getElementById("thirdMetricVal").textContent =
+        throwType === "backhand" ? `${m.shoulderOpenAngle}°` : `${m.armpitAngle}°`;
+      document.getElementById("leanAngleVal").textContent = `${m.leanAngle}°`;
+    }
+
+    // --- 4. 100点満点スコアリング関数 ---
+    function calcFormScore(metrics) {
+      const { elbowAngle, armpitAngle, shoulderOpenAngle, leanAngle } = metrics;
+      let score = 100;
+
+      if (throwType === "backhand") {
+        // 肘の理想: 168°以上
+        if (elbowAngle < 168) score -= Math.min(35, (168 - elbowAngle) * 1.1);
+        // 肩展開の理想レンジ: 125°〜160°
+        if (shoulderOpenAngle < 125) score -= Math.min(30, (125 - shoulderOpenAngle) * 1.0);
+        else if (shoulderOpenAngle > 160) score -= Math.min(35, (shoulderOpenAngle - 160) * 1.5);
+        // 体幹前傾の理想レンジ: 14°〜26°
+        if (leanAngle < 14) score -= Math.min(25, (14 - leanAngle) * 1.5);
+        else if (leanAngle > 26) score -= Math.min(25, (leanAngle - 26) * 1.5);
+      } else {
+        // サイド: 肘の理想レンジ 130°〜150°
+        if (elbowAngle < 130) score -= Math.min(30, (130 - elbowAngle) * 1.0);
+        else if (elbowAngle > 150) score -= Math.min(35, (elbowAngle - 150) * 1.3);
+        // 脇の開き理想レンジ: 30°〜50°
+        if (armpitAngle < 30) score -= Math.min(25, (30 - armpitAngle) * 1.0);
+        else if (armpitAngle > 50) score -= Math.min(35, (armpitAngle - 50) * 1.3);
+        // 体幹傾き理想レンジ: 10°〜28°
+        if (leanAngle < 10) score -= Math.min(20, (10 - leanAngle) * 1.2);
+        else if (leanAngle > 28) score -= Math.min(20, (leanAngle - 28) * 1.2);
+      }
+
+      return Math.max(0, Math.min(100, Math.round(score)));
+    }
+
+    function learnFromCorrection(correctFeatures, correctTime) {
+      if (!correctFeatures) return;
+      const model = userData.learner[throwType];
+      const lr = 0.25;
+
+      if (predictedRelease && predictedRelease.normFeatures && Math.abs(predictedRelease.time - correctTime) > 0.03) {
+        const predF = predictedRelease.normFeatures;
+        for (let i = 0; i < 4; i++) {
+          model.weights[i] += lr * (correctFeatures[i] - predF[i]);
+          model.weights[i] = Math.max(-1.0, Math.min(2.5, model.weights[i]));
+        }
+      } else {
+        for (let i = 0; i < 4; i++) {
+          model.weights[i] = Math.min(2.5, model.weights[i] + 0.05 * correctFeatures[i]);
+        }
+      }
+
+      model.count += 1;
+      saveUserData();
+    }
+
+    function runDiagnosis(metrics, isAuto = false, learnedMessage = "") {
+      if (!metrics) return;
+      const { elbowAngle, armpitAngle, shoulderOpenAngle, leanAngle, heightLabel } = metrics;
+      const score = calcFormScore(metrics);
+      latestCalculatedScore = score;
+
+      document.getElementById("formScoreVal").innerHTML =
+        `${score} <span style="font-size:0.9rem; font-weight:500;">/ 100点</span>`;
+      const saveBtn = document.getElementById("saveScoreBtn");
+      saveBtn.disabled = false;
+      saveBtn.textContent = "この日の記録に保存";
+
+      const advices = [];
+      document.getElementById("panelTitle").textContent = isAuto
+        ? "スロー評価（AI予測リリース）"
+        : "スロー評価（正解位置として学習済）";
+
+      if (learnedMessage) {
+        advices.push({
+          type: "good",
+          title: "リリースポイントを学習しました",
+          text: learnedMessage
+        });
+      }
+
+      if (throwType === "backhand") {
+        advices.push(
+          elbowAngle >= 158
+            ? { type: "good", title: `肘の伸展: 良好 (${elbowAngle}°)`, text: "リリース時に腕がしっかり伸び切り、遠心力が最大化されています。" }
+            : { type: "warn", title: `肘の伸展: 曲がり残り (${elbowAngle}°)`, text: "ターゲット方向へ腕を長く押し出すと飛距離と回転数が伸びます。" }
+        );
+        if (shoulderOpenAngle >= 120 && shoulderOpenAngle <= 165) {
+          advices.push({ type: "good", title: `肩の展開角: 適正 (${shoulderOpenAngle}°)`, text: "胸の開きを抑え、肩甲骨のしなりを使えています。" });
+        } else {
+          advices.push({
+            type: "bad",
+            title: shoulderOpenAngle > 165 ? `肩の開きすぎ (${shoulderOpenAngle}°)` : `肩の詰まり (${shoulderOpenAngle}°)`,
+            text: shoulderOpenAngle > 165
+              ? "上体が早く正面を向いています。踏み込み足で壁を作り腕を走らせましょう。"
+              : "体が被りすぎています。踏み込み足を半歩外へ調整してください。"
+          });
+        }
+        advices.push(
+          leanAngle >= 12 && leanAngle <= 30
+            ? { type: "good", title: `体幹バランス: 安定 (${leanAngle}° / ${heightLabel})`, text: "前足に体重が乗り、ノーズダウンしにくい姿勢です。" }
+            : { type: "warn", title: `体幹バランス注意 (${leanAngle}°)`, text: leanAngle < 12 ? "重心が後ろに残っています。前足へ踏み込みましょう。" : "頭が突っ込みすぎています。" }
+        );
+      } else {
+        if (elbowAngle >= 120 && elbowAngle <= 155) {
+          advices.push({ type: "good", title: `肘のしなり: 適正 (${elbowAngle}°)`, text: "ムチのしなりと前腕の回内（プロネーション）が効く角度です。" });
+        } else {
+          advices.push({
+            type: elbowAngle > 155 ? "bad" : "warn",
+            title: elbowAngle > 155 ? `肘が伸びすぎ (${elbowAngle}°)` : `肘の曲がりすぎ (${elbowAngle}°)`,
+            text: elbowAngle > 155 ? "リリース前から肘が伸びると手投げになります。肘を先行させましょう。" : "リリースに向けて前腕を前へ解放してください。"
+          });
+        }
+        if (armpitAngle >= 25 && armpitAngle <= 55) {
+          advices.push({ type: "good", title: `脇の締まり: 良好 (${armpitAngle}°)`, text: "体幹の近くを肘が通り、スピンと軌道が安定しています。" });
+        } else {
+          advices.push({
+            type: "bad",
+            title: armpitAngle > 55 ? `脇の開きすぎ (${armpitAngle}°)` : `脇が窮屈 (${armpitAngle}°)`,
+            text: armpitAngle > 55 ? "腕が体から離れすぎています。脇を軽く締めて腰の回転と連動させましょう。" : "リリース空間を少し外側に作ってください。"
+          });
+        }
+        advices.push({
+          type: "good",
+          title: `体幹 & 打点 (${leanAngle}° / ${heightLabel})`,
+          text: heightLabel === "ロー(腰下)" ? "IOや低いブレイクスローに有効な打点です。" : "OIで風に乗せるロング軌道とも相性が良い姿勢です。"
+        });
+      }
+
+      document.getElementById("adviceContainer").innerHTML = advices
+        .map((a) => `<div class="advice-item ${a.type}"><div class="advice-title">${a.title}</div><div>${a.text}</div></div>`)
+        .join("");
+    }
+
+    document.getElementById("snapshotBtn").addEventListener("click", () => {
+      video.pause();
+      if (!latestMetrics) return;
+      learnFromCorrection(latestFeatures, video.currentTime);
+      const count = userData.learner[throwType].count;
+      runDiagnosis(
+        latestMetrics,
+        false,
+        `現在のフレーム（${video.currentTime.toFixed(2)}s）を正解パターンとして記憶しました（累計 ${count} 件）。`
+      );
+    });
+
+    // --- 5. 日別スコア保存 & グラフ描画 ---
+    document.getElementById("saveScoreBtn").addEventListener("click", () => {
+      if (!latestMetrics || latestCalculatedScore === null) return;
+      const dateVal = document.getElementById("recordDateInput").value || todayStr;
+      userData.scores.push({
+        id: Date.now(),
+        date: dateVal,
+        throwType: throwType,
+        score: latestCalculatedScore,
+        elbowAngle: latestMetrics.elbowAngle,
+        thirdAngle: throwType === "backhand" ? latestMetrics.shoulderOpenAngle : latestMetrics.armpitAngle,
+        leanAngle: latestMetrics.leanAngle
+      });
+      saveUserData();
+      const btn = document.getElementById("saveScoreBtn");
+      btn.textContent = "保存しました ✓";
+      btn.disabled = true;
+    });
+
+    function renderChartAndHistory() {
+      // 履歴テーブル描画
+      const tbody = document.getElementById("historyTableBody");
+      const sortedDesc = [...userData.scores].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+
+      if (sortedDesc.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="color:var(--muted); text-align:center;">まだ記録がありません。「フォーム解析＆採点」タブで採点後に保存してください。</td></tr>`;
+      } else {
+        tbody.innerHTML = sortedDesc
+          .map(
+            (r) => `
+          <tr>
+            <td>${r.date}</td>
+            <td>${r.throwType === "backhand" ? "バック" : "サイド"}</td>
+            <td style="font-weight:700; color:${r.throwType === "backhand" ? "#38bdf8" : "#22c55e"};">${r.score}点</td>
+            <td>${r.elbowAngle}°</td>
+            <td>${r.thirdAngle}°</td>
+            <td>${r.leanAngle}°</td>
+            <td><button class="del-record-btn" data-id="${r.id}" style="padding:3px 8px; font-size:0.75rem; background:#334155;">削除</button></td>
+          </tr>
+        `
+          )
+          .join("");
+
+        tbody.querySelectorAll(".del-record-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = Number(btn.dataset.id);
+            userData.scores = userData.scores.filter((item) => item.id !== id);
+            saveUserData();
+          });
+        });
+      }
+
+      // 折れ線グラフ描画（Canvas）
+      const chartCanvas = document.getElementById("scoreChart");
+      const dpr = window.devicePixelRatio || 1;
+      const rect = chartCanvas.getBoundingClientRect();
+      if (rect.width === 0) return;
+      chartCanvas.width = rect.width * dpr;
+      chartCanvas.height = 280 * dpr;
+      const c = chartCanvas.getContext("2d");
+      c.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = 280;
+      const pad = { top: 20, right: 24, bottom: 36, left: 40 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      c.clearRect(0, 0, W, H);
+
+      // グリッド線（0, 25, 50, 75, 100点）
+      c.strokeStyle = "#334155";
+      c.lineWidth = 1;
+      c.fillStyle = "#94a3b8";
+      c.font = "11px sans-serif";
+      c.textAlign = "right";
+
+      for (let val = 0; val <= 100; val += 25) {
+        const y = pad.top + plotH - (val / 100) * plotH;
+        c.beginPath();
+        c.moveTo(pad.left, y);
+        c.lineTo(W - pad.right, y);
+        c.stroke();
+        c.fillText(`${val}`, pad.left - 8, y + 4);
+      }
+
+      // 日付ごとの平均集計
+      const dates = [...new Set(userData.scores.map((s) => s.date))].sort();
+      if (dates.length === 0) {
+        c.fillStyle = "#94a3b8";
+        c.textAlign = "center";
+        c.font = "13px sans-serif";
+        c.fillText("スコアを保存するとここに日別推移グラフが表示されます", W / 2, H / 2);
+        return;
+      }
+
+      const getDailyAvg = (type) =>
+        dates.map((d) => {
+          const items = userData.scores.filter((s) => s.date === d && s.throwType === type);
+          if (items.length === 0) return null;
+          return items.reduce((sum, x) => sum + x.score, 0) / items.length;
+        });
+
+      const backSeries = getDailyAvg("backhand");
+      const foreSeries = getDailyAvg("forehand");
+
+      const getX = (idx) =>
+        dates.length === 1 ? pad.left + plotW / 2 : pad.left + (idx / (dates.length - 1)) * plotW;
+      const getY = (score) => pad.top + plotH - (score / 100) * plotH;
+
+      // X軸ラベル（日付）
+      c.textAlign = "center";
+      c.fillStyle = "#94a3b8";
+      dates.forEach((d, i) => {
+        const x = getX(i);
+        c.fillText(d.slice(5), x, H - 12); // MM-DD表記
+      });
+
+      function drawSeries(series, color) {
+        c.strokeStyle = color;
+        c.fillStyle = color;
+        c.lineWidth = 2.5;
+        c.beginPath();
+        let started = false;
+
+        series.forEach((val, i) => {
+          if (val === null) return;
+          const x = getX(i);
+          const y = getY(val);
+          if (!started) {
+            c.moveTo(x, y);
+            started = true;
+          } else {
+            c.lineTo(x, y);
+          }
+        });
+        c.stroke();
+
+        // データ点とスコア数値
+        series.forEach((val, i) => {
+          if (val === null) return;
+          const x = getX(i);
+          const y = getY(val);
+          c.beginPath();
+          c.arc(x, y, 4.5, 0, Math.PI * 2);
+          c.fill();
+          c.font = "bold 11px sans-serif";
+          c.fillText(`${Math.round(val)}`, x, y - 9);
+        });
+      }
+
+      drawSeries(backSeries, "#38bdf8");
+      drawSeries(foreSeries, "#22c55e");
+    }
+
+    // データ書き出し（JSONバックアップ）
+    document.getElementById("exportDataBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify({ user: currentUser, data: userData }, null, 2)], {
+        type: "application/json"
+      });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `throw-data-${currentUser}-${todayStr}.json`;
+      a.click();
+    });
+
+    // データ復元
+    document.getElementById("importDataInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(reader.result);
+          if (imported.data && imported.data.scores) {
+            userData = imported.data;
+            saveUserData();
+            alert("データを復元しました！");
+          }
+        } catch {
+          alert("無効なJSONファイルです");
+        }
+      };
+      reader.readAsText(file);
+    });
+  </script>
+</body>
+</html>
