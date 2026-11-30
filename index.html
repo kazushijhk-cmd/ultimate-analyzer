@@ -16,7 +16,6 @@
     body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; padding: 16px; }
     .container { max-width: 1120px; margin: 0 auto; }
 
-    /* ヘッダー & ナビゲーション */
     header {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
       gap: 12px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #334155;
@@ -28,18 +27,13 @@
     .status-badge.user { background: rgba(56, 189, 248, 0.2); color: var(--accent); font-weight: 700; cursor: pointer; }
     .status-badge.error { background: rgba(239, 68, 68, 0.2); color: var(--bad); }
 
-    .main-tabs {
-      display: flex; gap: 8px; margin-bottom: 16px;
-    }
+    .main-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
     .main-tab-btn {
       background: var(--panel); color: var(--muted); border: 1px solid #334155;
       padding: 9px 18px; border-radius: 10px; font-size: 0.9rem; font-weight: 700; cursor: pointer;
     }
-    .main-tab-btn.active {
-      background: var(--accent); color: #0f172a; border-color: var(--accent);
-    }
+    .main-tab-btn.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
 
-    /* ログインモーダル（登録済み一覧は非表示） */
     .login-overlay {
       position: fixed; inset: 0; background: rgba(2, 6, 23, 0.92);
       display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px;
@@ -56,7 +50,6 @@
       padding: 10px 12px; border-radius: 8px; font-size: 0.9rem; width: 100%;
     }
 
-    /* メインレイアウト */
     .grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
     @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
     .card { background: var(--panel); border-radius: 12px; padding: 16px; border: 1px solid #334155; }
@@ -93,7 +86,6 @@
     .mode-btn { justify-content: center; background: transparent; color: var(--muted); padding: 8px; }
     .mode-btn.active { background: var(--accent); color: #0f172a; }
 
-    /* 角度メトリクス & 保存バー */
     .metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
     .metric-box { background: #0f172a; padding: 12px 8px; border-radius: 8px; text-align: center; border: 1px solid #334155; }
     .metric-label { font-size: 0.72rem; color: var(--muted); }
@@ -117,33 +109,29 @@
       font-size: 0.75rem; color: var(--muted);
     }
 
-    /* グラフタブ専用 */
     .chart-wrapper {
       background: #0f172a; border-radius: 10px; padding: 14px; margin-top: 12px;
       border: 1px solid #334155;
     }
-    canvas#angleChart {
-      width: 100%; height: 280px; display: block;
-    }
-    .legend {
-      display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.82rem; margin-bottom: 8px; align-items: center;
-    }
+    canvas#angleChart { width: 100%; height: 280px; display: block; }
+    .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.82rem; margin-bottom: 8px; align-items: center; }
     .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; }
-    .history-table {
-      width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 0.83rem;
-    }
-    .history-table th, .history-table td {
-      padding: 8px 10px; border-bottom: 1px solid #334155; text-align: left;
-    }
+    .history-table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 0.83rem; }
+    .history-table th, .history-table td { padding: 8px 10px; border-bottom: 1px solid #334155; text-align: left; }
     .history-table th { color: var(--muted); font-weight: 600; }
+
+    /* 管理者以外は学習系UIを非表示にするクラス */
+    .admin-only { display: none !important; }
+    body.is-admin .admin-only { display: inline-flex !important; }
+    body.is-admin .learn-footer.admin-only { display: flex !important; }
   </style>
 </head>
 <body>
-  <!-- 個人ログイン画面（他人のアカウント一覧は非表示） -->
+  <!-- 個人ログイン画面 -->
   <div id="loginOverlay" class="login-overlay">
     <div class="login-box">
       <h2>プレイヤーログイン</h2>
-      <p>プレイヤー名とパスコードを入力してください。学習データと日別の角度記録を個人別に保存します。</p>
+      <p>プレイヤー名とパスコードを入力してください。日別の角度記録を個人別に保存します。</p>
       <div class="input-group">
         <input type="text" id="loginNameInput" placeholder="プレイヤー名" autocomplete="off" />
         <input type="password" id="loginPinInput" placeholder="パスコード（任意）" autocomplete="off" />
@@ -156,13 +144,12 @@
     <header>
       <h1>Ultimate Throw Form Analyzer</h1>
       <div class="badge-group">
-        <span id="currentUserBadge" class="status-badge user" title="クリックでログアウト / 切替">未ログイン</span>
-        <span id="learnStatsBadge" class="status-badge">学習: 0件</span>
+        <span id="currentUserBadge" class="status-badge user" title="クリックでログアウト">未ログイン</span>
+        <span id="learnStatsBadge" class="status-badge admin-only">学習: 0件</span>
         <span id="modelStatus" class="status-badge">AI起動中...</span>
       </div>
     </header>
 
-    <!-- メインタブ切替 -->
     <div class="main-tabs">
       <button class="main-tab-btn active" data-tab="analyzerTab">フォーム解析＆角度計測</button>
       <button class="main-tab-btn" data-tab="progressTab">角度推移グラフ（日別）</button>
@@ -215,10 +202,10 @@
 
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
             <h2 id="panelTitle" style="font-size:0.95rem;">リリース角度計測（再生完了で自動検出）</h2>
-            <button id="snapshotBtn" class="learn-btn" style="padding:6px 10px; font-size:0.78rem;">この瞬間を確定＆学習</button>
+            <!-- 管理者のみ表示される学習ボタン（1動画1回制限付き） -->
+            <button id="snapshotBtn" class="learn-btn admin-only" style="padding:6px 10px; font-size:0.78rem;">この瞬間を学習（管理者）</button>
           </div>
 
-          <!-- 3D角度表示 -->
           <div class="metrics-grid">
             <div class="metric-box">
               <div class="metric-label">肘の角度 (3D)</div>
@@ -234,7 +221,6 @@
             </div>
           </div>
 
-          <!-- 日付指定＆角度保存バー -->
           <div class="save-bar">
             <div style="display:flex; align-items:center; gap:6px;">
               <span style="font-size:0.78rem; color:var(--muted);">記録日:</span>
@@ -250,7 +236,8 @@
             </div>
           </div>
 
-          <div class="learn-footer">
+          <!-- 管理者のみ表示されるリセット・重みフッター -->
+          <div class="learn-footer admin-only">
             <span id="weightDebugText">重み: 初期値</span>
             <button id="resetLearnBtn" style="padding:4px 8px; font-size:0.72rem; background:#1e293b; border:1px solid #475569;">学習リセット</button>
           </div>
@@ -275,7 +262,6 @@
           </div>
         </div>
 
-        <!-- グラフ表示種別の切替 -->
         <div class="mode-switch" style="max-width:360px; margin-bottom:10px;">
           <button class="chart-type-btn mode-btn active" data-chart-throw="backhand">バックハンド推移</button>
           <button class="chart-type-btn mode-btn" data-chart-throw="forehand">サイド（フォア）推移</button>
@@ -321,23 +307,39 @@
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
 
+    // ★ 管理者設定（ここを変更すれば自分の好きな名前とパスコードにできます）
+    const ADMIN_NAME = "44";
+    const ADMIN_PIN = "4444";
+
+    // 全員共通の学習済み重みモデル（端末内で共有・管理者のみ更新可能）
+    const SHARED_MODEL_KEY = "ultimate_shared_release_model_v1";
+    const CURRENT_USER_KEY = "ultimate_analyzer_current_user_v2";
+    const MAX_LEARN_COUNT = 50; // 学習上限回数（過学習防止）
+
+    const defaultSharedModel = () => ({
+      backhand: { weights: [1.0, 0.2, 0.3, 0.3], count: 0 },
+      forehand: { weights: [1.0, 0.3, 0.2, 0.3], count: 0 }
+    });
+
+    let sharedModel = JSON.parse(localStorage.getItem(SHARED_MODEL_KEY)) || defaultSharedModel();
+    let currentUser = null;
+    let isAdmin = false;
+    let learnedInCurrentVideo = false; // 1動画につき1回だけ学習可能にするフラグ
+
     const todayStr = new Date().toISOString().split("T")[0];
     document.getElementById("recordDateInput").value = todayStr;
 
-    // --- 1. 個人ログイン管理（登録済み一覧は表示しない） ---
-    const CURRENT_USER_KEY = "ultimate_analyzer_current_user_v2";
-    let currentUser = null;
-
     const defaultUserData = () => ({
       pin: "",
-      learner: {
-        backhand: { weights: [1.0, 0.2, 0.3, 0.3], count: 0 },
-        forehand: { weights: [1.0, 0.3, 0.2, 0.3], count: 0 }
-      },
-      records: [] // { id, date, throwType, elbowAngle, thirdAngle, leanAngle }
+      records: []
     });
 
     let userData = defaultUserData();
+
+    function saveSharedModel() {
+      localStorage.setItem(SHARED_MODEL_KEY, JSON.stringify(sharedModel));
+      updateLearnerUI();
+    }
 
     function saveUserData() {
       if (!currentUser) return;
@@ -350,14 +352,23 @@
       const cleanName = username.trim();
       if (!cleanName) return alert("プレイヤー名を入力してください");
 
+      // 管理者アカウントのなりすまし防止チェック
+      if (cleanName === ADMIN_NAME) {
+        if (pin !== ADMIN_PIN) {
+          return alert("管理者パスコードが正しくありません");
+        }
+        isAdmin = true;
+      } else {
+        isAdmin = false;
+      }
+
       const storedRaw = localStorage.getItem(`ultimate_user_data_${cleanName}`);
 
       if (storedRaw) {
         const parsed = JSON.parse(storedRaw);
-        if (parsed.pin && parsed.pin !== pin) {
+        if (!isAdmin && parsed.pin && parsed.pin !== pin) {
           return alert("パスコードが一致しません");
         }
-        // 旧データ形式（scores）からの互換変換
         if (!parsed.records && parsed.scores) {
           parsed.records = parsed.scores.map((s) => ({
             id: s.id,
@@ -375,8 +386,18 @@
       }
 
       currentUser = cleanName;
-      localStorage.setItem(CURRENT_USER_KEY, currentUser);
-      document.getElementById("currentUserBadge").textContent = `ログイン中: ${currentUser} (ログアウト)`;
+      document.body.classList.toggle("is-admin", isAdmin);
+
+      // 管理者はブラウザ閉じたら自動ログアウト（他人に操作されないように）
+      if (!isAdmin) {
+        localStorage.setItem(CURRENT_USER_KEY, currentUser);
+      } else {
+        localStorage.removeItem(CURRENT_USER_KEY);
+      }
+
+      document.getElementById("currentUserBadge").textContent = isAdmin
+        ? `管理者: ${currentUser} (ログアウト)`
+        : `ログイン中: ${currentUser} (ログアウト)`;
       document.getElementById("loginOverlay").style.display = "none";
       saveUserData();
     }
@@ -388,25 +409,26 @@
       );
     });
 
-    // ログアウト時は入力欄を空にして他人に名前が見えないようにする
     document.getElementById("currentUserBadge").addEventListener("click", () => {
       currentUser = null;
+      isAdmin = false;
+      document.body.classList.remove("is-admin");
       localStorage.removeItem(CURRENT_USER_KEY);
       document.getElementById("loginNameInput").value = "";
       document.getElementById("loginPinInput").value = "";
       document.getElementById("loginOverlay").style.display = "flex";
     });
 
-    // パスコード未設定の同一端末セッションのみ自動復元
+    // 一般ユーザーでパスコードなしの場合のみ自動復元
     const lastUser = localStorage.getItem(CURRENT_USER_KEY);
-    if (lastUser && localStorage.getItem(`ultimate_user_data_${lastUser}`)) {
+    if (lastUser && lastUser !== ADMIN_NAME && localStorage.getItem(`ultimate_user_data_${lastUser}`)) {
       const parsed = JSON.parse(localStorage.getItem(`ultimate_user_data_${lastUser}`));
       if (!parsed.pin) {
         loginAs(lastUser, "");
       }
     }
 
-    // --- 2. メインタブ切替 ---
+    // --- タブ切替 ---
     document.querySelectorAll(".main-tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".main-tab-btn").forEach((b) => b.classList.remove("active"));
@@ -418,7 +440,7 @@
       });
     });
 
-    // --- 3. 骨格検出＆角度計測 ---
+    // --- 骨格検出＆角度計測 ---
     const video = document.getElementById("video");
     const canvas = document.getElementById("overlayCanvas");
     const ctx = canvas.getContext("2d");
@@ -441,16 +463,21 @@
     let predictedRelease = null;
 
     function updateLearnerUI() {
-      const current = userData.learner[throwType];
-      const totalCount = userData.learner.backhand.count + userData.learner.forehand.count;
+      if (!isAdmin) return;
+      const current = sharedModel[throwType];
+      const totalCount = sharedModel.backhand.count + sharedModel.forehand.count;
       document.getElementById("learnStatsBadge").textContent = `学習: 計${totalCount}件`;
       const wStr = current.weights.map((v) => v.toFixed(2)).join(", ");
       document.getElementById("weightDebugText").textContent = `重み w=[${wStr}]`;
     }
 
+    // 管理者のみ実行可能な学習リセット
     document.getElementById("resetLearnBtn").addEventListener("click", () => {
-      userData.learner = defaultUserData().learner;
-      saveUserData();
+      if (!isAdmin) return;
+      if (!confirm("AIのリリース学習データを初期状態にリセットしますか？")) return;
+      sharedModel = defaultSharedModel();
+      saveSharedModel();
+      alert("学習データをリセットしました。");
     });
 
     async function initPose() {
@@ -480,6 +507,10 @@
       prevTime = null;
       frameHistory = [];
       predictedRelease = null;
+      learnedInCurrentVideo = false;
+      const snapBtn = document.getElementById("snapshotBtn");
+      snapBtn.disabled = false;
+      snapBtn.textContent = "この瞬間を学習（管理者）";
       releaseBanner.style.display = "none";
       jumpReleaseBtn.style.display = "none";
       document.getElementById("panelTitle").textContent = "リリース角度計測（再生完了で自動検出）";
@@ -526,7 +557,7 @@
 
     function predictBestReleaseFrame() {
       if (frameHistory.length === 0) return null;
-      const weights = userData.learner[throwType].weights;
+      const weights = sharedModel[throwType].weights;
       const maxSpeed = Math.max(...frameHistory.map((f) => f.features[0]), 0.001);
       const maxAccel = Math.max(...frameHistory.map((f) => Math.abs(f.features[1])), 0.001);
 
@@ -586,7 +617,7 @@
     document.getElementById("prevFrameBtn").addEventListener("click", () => {
       if (!video.src) return;
       video.pause();
-      releaseBanner.textContent = "手動調整中（確定＆学習ボタンで記憶）";
+      releaseBanner.textContent = "手動コマ送り調整中";
       releaseBanner.style.display = "block";
       video.currentTime = Math.max(0, video.currentTime - 1 / 30);
     });
@@ -594,7 +625,7 @@
     document.getElementById("nextFrameBtn").addEventListener("click", () => {
       if (!video.src) return;
       video.pause();
-      releaseBanner.textContent = "手動調整中（確定＆学習ボタンで記憶）";
+      releaseBanner.textContent = "手動コマ送り調整中";
       releaseBanner.style.display = "block";
       video.currentTime = Math.min(video.duration, video.currentTime + 1 / 30);
     });
@@ -718,25 +749,32 @@
       document.getElementById("leanAngleVal").textContent = `${m.leanAngle}°`;
     }
 
+    // 管理者専用・1動画1回制限＆学習率抑制付き更新
     function learnFromCorrection(correctFeatures, correctTime) {
-      if (!correctFeatures) return;
-      const model = userData.learner[throwType];
-      const lr = 0.25;
+      if (!isAdmin || !correctFeatures || learnedInCurrentVideo) return;
+      const model = sharedModel[throwType];
+      if (model.count >= MAX_LEARN_COUNT) {
+        alert(`過学習防止のため、学習上限（${MAX_LEARN_COUNT}件）に達しています。`);
+        return;
+      }
+
+      const lr = 0.15; // 緩やかな学習率で極端な重み変動を防止
 
       if (predictedRelease && predictedRelease.normFeatures && Math.abs(predictedRelease.time - correctTime) > 0.03) {
         const predF = predictedRelease.normFeatures;
         for (let i = 0; i < 4; i++) {
           model.weights[i] += lr * (correctFeatures[i] - predF[i]);
-          model.weights[i] = Math.max(-1.0, Math.min(2.5, model.weights[i]));
+          model.weights[i] = Math.max(-0.5, Math.min(2.0, model.weights[i]));
         }
       } else {
         for (let i = 0; i < 4; i++) {
-          model.weights[i] = Math.min(2.5, model.weights[i] + 0.05 * correctFeatures[i]);
+          model.weights[i] = Math.min(2.0, model.weights[i] + 0.03 * correctFeatures[i]);
         }
       }
 
       model.count += 1;
-      saveUserData();
+      learnedInCurrentVideo = true;
+      saveSharedModel();
     }
 
     function runDiagnosis(metrics, isAuto = false, learnedMessage = "") {
@@ -750,12 +788,12 @@
       const advices = [];
       document.getElementById("panelTitle").textContent = isAuto
         ? "リリース角度計測（AI予測瞬間）"
-        : "リリース角度計測（確定・学習済）";
+        : "リリース角度計測（現在フレーム）";
 
       if (learnedMessage) {
         advices.push({
           type: "good",
-          title: "リリースポイントを学習しました",
+          title: "リリースポイントを学習しました（管理者）",
           text: learnedMessage
         });
       }
@@ -814,18 +852,22 @@
     }
 
     document.getElementById("snapshotBtn").addEventListener("click", () => {
+      if (!isAdmin || learnedInCurrentVideo) return;
       video.pause();
       if (!latestMetrics) return;
       learnFromCorrection(latestFeatures, video.currentTime);
-      const count = userData.learner[throwType].count;
+      const snapBtn = document.getElementById("snapshotBtn");
+      snapBtn.disabled = true;
+      snapBtn.textContent = "この動画は学習済 ✓";
+      const count = sharedModel[throwType].count;
       runDiagnosis(
         latestMetrics,
         false,
-        `現在のフレーム（${video.currentTime.toFixed(2)}s）を正解パターンとして記憶しました（累計 ${count} 件）。`
+        `現在のフレーム（${video.currentTime.toFixed(2)}s）を正解パターンとして記憶しました（累計 ${count}/${MAX_LEARN_COUNT} 件）。`
       );
     });
 
-    // --- 4. 日別角度保存 & 3角度折れ線グラフ描画 ---
+    // --- 日別角度保存 & 折れ線グラフ描画 ---
     document.getElementById("saveAnglesBtn").addEventListener("click", () => {
       if (!latestMetrics) return;
       const dateVal = document.getElementById("recordDateInput").value || todayStr;
@@ -889,7 +931,6 @@
         });
       }
 
-      // 3角度折れ線グラフ描画（0°〜180°）
       const chartCanvas = document.getElementById("angleChart");
       const dpr = window.devicePixelRatio || 1;
       const rect = chartCanvas.getBoundingClientRect();
@@ -907,7 +948,6 @@
 
       c.clearRect(0, 0, W, H);
 
-      // グリッド線（0°, 45°, 90°, 135°, 180°）
       c.strokeStyle = "#334155";
       c.lineWidth = 1;
       c.fillStyle = "#94a3b8";
@@ -987,7 +1027,6 @@
       drawSeries(leanSeries, "#eab308");
     }
 
-    // データ書き出し（JSON）
     document.getElementById("exportDataBtn").addEventListener("click", () => {
       const blob = new Blob([JSON.stringify({ user: currentUser, data: userData }, null, 2)], {
         type: "application/json"
@@ -998,7 +1037,6 @@
       a.click();
     });
 
-    // データ復元
     document.getElementById("importDataInput").addEventListener("change", (e) => {
       const file = e.target.files[0];
       if (!file) return;
