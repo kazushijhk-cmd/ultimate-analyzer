@@ -14,7 +14,7 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; padding: 16px; }
-    .container { max-width: 1120px; margin: 0 auto; }
+    .container { max-width: 1240px; margin: 0 auto; }
 
     header {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
@@ -27,12 +27,48 @@
     .status-badge.user { background: rgba(56, 189, 248, 0.2); color: var(--accent); font-weight: 700; cursor: pointer; }
     .status-badge.error { background: rgba(239, 68, 68, 0.2); color: var(--bad); }
 
-    .main-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
-    .main-tab-btn {
-      background: var(--panel); color: var(--muted); border: 1px solid #334155;
-      padding: 9px 18px; border-radius: 10px; font-size: 0.9rem; font-weight: 700; cursor: pointer;
+    /* 左側縦ナビゲーションレイアウト */
+    .app-shell {
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      gap: 16px;
+      align-items: start;
     }
-    .main-tab-btn.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+    .side-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--panel);
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      position: sticky;
+      top: 16px;
+    }
+    .side-tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      padding: 12px 14px;
+      border-radius: 9px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      justify-content: flex-start;
+    }
+    .side-tab-btn:hover { background: #334155; color: var(--text); }
+    .side-tab-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+    @media (max-width: 760px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .side-nav { flex-direction: row; position: static; }
+      .side-tab-btn { justify-content: center; text-align: center; padding: 9px; }
+    }
 
     .login-overlay {
       position: fixed; inset: 0; background: rgba(2, 6, 23, 0.92);
@@ -45,13 +81,13 @@
     .login-box h2 { color: var(--accent); font-size: 1.2rem; margin-bottom: 8px; }
     .login-box p { color: var(--muted); font-size: 0.85rem; margin-bottom: 16px; }
     .input-group { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
-    input[type="text"], input[type="password"], input[type="date"] {
+    input[type="text"], input[type="password"], input[type="date"], input[type="number"] {
       background: #0f172a; border: 1px solid #475569; color: var(--text);
-      padding: 10px 12px; border-radius: 8px; font-size: 0.9rem; width: 100%;
+      padding: 9px 12px; border-radius: 8px; font-size: 0.9rem; width: 100%;
     }
 
-    .grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
-    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+    .grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
     .card { background: var(--panel); border-radius: 12px; padding: 16px; border: 1px solid #334155; }
 
     .stage { position: relative; width: 100%; background: #020617; border-radius: 8px; overflow: hidden; aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; }
@@ -66,6 +102,17 @@
       padding: 4px 10px; border-radius: 6px; display: none;
     }
 
+    .accuracy-notice {
+      margin-top: 10px;
+      background: rgba(234, 179, 8, 0.12);
+      border: 1px solid rgba(234, 179, 8, 0.45);
+      color: #fde047;
+      font-size: 0.78rem;
+      padding: 8px 12px;
+      border-radius: 8px;
+      line-height: 1.45;
+    }
+
     .controls { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     button, label.btn {
@@ -77,6 +124,8 @@
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.active { background: var(--accent); color: #0f172a; }
     button.primary { background: var(--accent); color: #0f172a; }
+    button.ideal-btn { background: #a855f7; color: #fff; }
+    button.ideal-btn:hover { background: #9333ea; }
     input[type="file"] { display: none; }
     select { background: #334155; color: var(--text); border: 1px solid #475569; padding: 7px 10px; border-radius: 8px; font-size: 0.85rem; }
 
@@ -91,7 +140,10 @@
 
     .save-bar {
       background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 10px 12px;
-      margin-bottom: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+      margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .save-bar-row {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
     }
 
     .advice-list { display: flex; flex-direction: column; gap: 8px; }
@@ -107,18 +159,33 @@
       font-size: 0.75rem; color: var(--muted);
     }
 
+    /* 統計・目標パネル */
+    .ideal-panel {
+      background: #0f172a; border: 1px solid #475569; border-radius: 10px;
+      padding: 12px 14px; margin-bottom: 12px;
+    }
+    .ideal-inputs {
+      display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 8px; align-items: end; margin-top: 8px;
+    }
+    @media (max-width: 640px) { .ideal-inputs { grid-template-columns: 1fr 1fr; } }
+
     .chart-wrapper {
       background: #0f172a; border-radius: 10px; padding: 14px; margin-top: 12px;
       border: 1px solid #334155;
     }
-    canvas#angleChart { width: 100%; height: 280px; display: block; }
-    .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.82rem; margin-bottom: 8px; align-items: center; }
+    canvas#angleChart { width: 100%; height: 300px; display: block; }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.8rem; margin-bottom: 8px; align-items: center; }
     .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; }
-    .history-table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 0.83rem; }
-    .history-table th, .history-table td { padding: 8px 10px; border-bottom: 1px solid #334155; text-align: left; }
-    .history-table th { color: var(--muted); font-weight: 600; }
+    .dash-line { width: 14px; height: 0; border-top: 2px dashed; display: inline-block; margin-right: 5px; vertical-align: middle; }
 
-    /* リセットボタンは管理者ログイン時のみ表示 */
+    /* 履歴テーブル */
+    .history-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.83rem; }
+    .history-table th, .history-table td { padding: 9px 10px; border-bottom: 1px solid #334155; text-align: left; }
+    .history-table th { color: var(--muted); font-weight: 600; }
+    .history-table tr.selected-day-row { background: rgba(56, 189, 248, 0.08); }
+    .star-btn { padding: 4px 9px; font-size: 0.76rem; border-radius: 6px; background: #1e293b; border: 1px solid #475569; color: var(--muted); }
+    .star-btn.active { background: rgba(56, 189, 248, 0.2); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+
     .admin-only { display: none !important; }
     body.is-admin .admin-only { display: inline-flex !important; }
   </style>
@@ -128,7 +195,7 @@
   <div id="loginOverlay" class="login-overlay">
     <div class="login-box">
       <h2>プレイヤーログイン</h2>
-      <p>プレイヤー名とパスコードを入力してください。日別の角度記録を個人別に保存します。</p>
+      <p>プレイヤー名とパスコードを入力してください。履歴と統計データを個人別に保存します。</p>
       <div class="input-group">
         <input type="text" id="loginNameInput" placeholder="プレイヤー名" autocomplete="off" />
         <input type="password" id="loginPinInput" placeholder="パスコード（任意）" autocomplete="off" />
@@ -147,160 +214,211 @@
       </div>
     </header>
 
-    <div class="main-tabs">
-      <button class="main-tab-btn active" data-tab="analyzerTab">フォーム解析＆角度計測</button>
-      <button class="main-tab-btn" data-tab="progressTab">角度推移グラフ（日別）</button>
-    </div>
+    <!-- 左側縦メニュー＋メインコンテンツ -->
+    <div class="app-shell">
+      <nav class="side-nav" aria-label="メインメニュー">
+        <button class="side-tab-btn active" data-tab="inputTab">入力</button>
+        <button class="side-tab-btn" data-tab="statsTab">統計</button>
+        <button class="side-tab-btn" data-tab="historyTab">履歴</button>
+      </nav>
 
-    <!-- タブ1: フォーム解析 -->
-    <div id="analyzerTab" class="tab-content">
-      <div class="grid">
-        <div class="card">
-          <div class="stage">
-            <p id="placeholder" class="placeholder-text">「動画を選択」からスロー動画（MP4 / MOV）を読み込んでください</p>
-            <video id="video" playsinline muted></video>
-            <canvas id="overlayCanvas"></canvas>
-            <div id="releaseBanner" class="release-banner">自動検出リリース瞬間</div>
-          </div>
+      <main>
+        <!-- タブ1: 入力（解析＆角度計測） -->
+        <div id="inputTab" class="tab-content">
+          <div class="grid">
+            <div class="card">
+              <div class="stage">
+                <p id="placeholder" class="placeholder-text">「動画を選択」からスロー動画（MP4 / MOV）を読み込んでください</p>
+                <video id="video" playsinline muted></video>
+                <canvas id="overlayCanvas"></canvas>
+                <div id="releaseBanner" class="release-banner">自動検出リリース瞬間</div>
+              </div>
 
-          <div class="controls">
-            <div class="row">
-              <label class="btn primary">
-                動画を選択
-                <input type="file" id="videoInput" accept="video/*" />
-              </label>
-              <button id="playPauseBtn">再生 / 一時停止</button>
-              <button id="prevFrameBtn">-1コマ</button>
-              <button id="nextFrameBtn">+1コマ</button>
-              <button id="jumpReleaseBtn" style="display:none;">検出位置へ</button>
+              <!-- 精度に関する注意書き -->
+              <div class="accuracy-notice">
+                ※ <strong>計測精度について:</strong> まだまだ精度が悪いのでリリース瞬間に数度〜十数度の誤差が出ます。必ずコマ送りで位置を確認し、同一アングルでの比較目安として活用してください。
+              </div>
+
+              <div class="controls">
+                <div class="row">
+                  <label class="btn primary">
+                    動画を選択
+                    <input type="file" id="videoInput" accept="video/*" />
+                  </label>
+                  <button id="playPauseBtn">再生 / 一時停止</button>
+                  <button id="prevFrameBtn">-1コマ</button>
+                  <button id="nextFrameBtn">+1コマ</button>
+                  <button id="jumpReleaseBtn" style="display:none;">検出位置へ</button>
+                </div>
+
+                <div class="row">
+                  <span style="font-size:0.8rem; color:var(--muted);">速度:</span>
+                  <button class="speed-btn" data-speed="2.0">2.0x</button>
+                  <button class="speed-btn active" data-speed="1.0">1.0x</button>
+                  <button class="speed-btn" data-speed="0.5">0.5x</button>
+                  <button class="speed-btn" data-speed="0.25">0.25x</button>
+
+                  <span style="font-size:0.8rem; color:var(--muted); margin-left:auto;">利き腕:</span>
+                  <select id="handSelect">
+                    <option value="right">右投げ</option>
+                    <option value="left">左投げ</option>
+                  </select>
+                </div>
+
+                <div class="row">
+                  <span style="font-size:0.8rem; color:var(--muted);">コマ送り:</span>
+                  <select id="fpsSelect">
+                    <option value="auto" selected>自動判定</option>
+                    <option value="24">24fps</option>
+                    <option value="30">30fps</option>
+                    <option value="60">60fps</option>
+                    <option value="120">120fps</option>
+                    <option value="240">240fps</option>
+                  </select>
+                  <span id="fpsInfo" style="font-size:0.75rem; color:var(--muted);">動画を再生すると自動判定します（それまでは30fps）</span>
+                </div>
+              </div>
             </div>
 
-            <div class="row">
-              <span style="font-size:0.8rem; color:var(--muted);">速度:</span>
-              <button class="speed-btn" data-speed="2.0">2.0x</button>
-              <button class="speed-btn active" data-speed="1.0">1.0x</button>
-              <button class="speed-btn" data-speed="0.5">0.5x</button>
-              <button class="speed-btn" data-speed="0.25">0.25x</button>
+            <div class="card">
+              <div class="mode-switch">
+                <button class="mode-btn active" data-throw="backhand">バックハンド</button>
+                <button class="mode-btn" data-throw="forehand">サイド（フォア）</button>
+              </div>
 
-              <span style="font-size:0.8rem; color:var(--muted); margin-left:auto;">利き腕:</span>
-              <select id="handSelect">
-                <option value="right">右投げ</option>
-                <option value="left">左投げ</option>
-              </select>
-            </div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
+                <h2 id="panelTitle" style="font-size:0.95rem;">リリース角度計測（再生完了で自動検出）</h2>
+              </div>
 
-            <div class="row">
-              <span style="font-size:0.8rem; color:var(--muted);">コマ送り:</span>
-              <select id="fpsSelect">
-                <option value="auto" selected>自動判定</option>
-                <option value="24">24fps</option>
-                <option value="30">30fps</option>
-                <option value="60">60fps</option>
-                <option value="120">120fps</option>
-                <option value="240">240fps</option>
-              </select>
-              <span id="fpsInfo" style="font-size:0.75rem; color:var(--muted);">動画を再生すると自動判定します（それまでは30fps）</span>
+              <div class="metrics-grid">
+                <div class="metric-box">
+                  <div class="metric-label">肘の角度 (3D)</div>
+                  <div id="elbowAngleVal" class="metric-val">--°</div>
+                </div>
+                <div class="metric-box">
+                  <div id="thirdMetricLabel" class="metric-label">肩の水平展開角</div>
+                  <div id="thirdMetricVal" class="metric-val" style="color:#22c55e;">--°</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">体幹の傾き</div>
+                  <div id="leanAngleVal" class="metric-val" style="color:#eab308;">--°</div>
+                </div>
+              </div>
+
+              <div class="save-bar">
+                <div class="save-bar-row">
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <span style="font-size:0.78rem; color:var(--muted);">記録日:</span>
+                    <input type="date" id="recordDateInput" style="padding:5px 8px; font-size:0.8rem; width:auto;" />
+                  </div>
+                  <button id="saveAnglesBtn" class="primary" style="padding:7px 12px; font-size:0.8rem;" disabled>履歴に記録（AI学習）</button>
+                </div>
+                <div class="save-bar-row" style="border-top:1px solid #1e293b; padding-top:8px;">
+                  <span style="font-size:0.74rem; color:var(--muted);">お手本動画の場合:</span>
+                  <button id="saveAsIdealBtn" class="ideal-btn" style="padding:5px 10px; font-size:0.76rem;" disabled>理想の人の角度として統計に登録</button>
+                </div>
+              </div>
+
+              <div id="adviceContainer" class="advice-list">
+                <div class="advice-item">
+                  <div class="advice-title">解析待機中</div>
+                  <div>動画を再生してリリース位置を確定させ、「履歴に記録」を押すと全データが履歴に保存されます。統計グラフで使う1日1個の代表データは「履歴」タブで選択できます。</div>
+                </div>
+              </div>
+
+              <div class="learn-footer">
+                <span id="weightDebugText">AI学習状態: 標準モデル</span>
+                <button id="resetLearnBtn" class="admin-only" style="padding:4px 8px; font-size:0.72rem; background:#1e293b; border:1px solid #475569;">学習リセット（管理者）</button>
+              </div>
             </div>
           </div>
         </div>
 
-        <div class="card">
-          <div class="mode-switch">
-            <button class="mode-btn active" data-throw="backhand">バックハンド</button>
-            <button class="mode-btn" data-throw="forehand">サイド（フォア）</button>
-          </div>
-
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
-            <h2 id="panelTitle" style="font-size:0.95rem;">リリース角度計測（再生完了で自動検出）</h2>
-          </div>
-
-          <div class="metrics-grid">
-            <div class="metric-box">
-              <div class="metric-label">肘の角度 (3D)</div>
-              <div id="elbowAngleVal" class="metric-val">--°</div>
+        <!-- タブ2: 統計（1日1個の代表履歴＋理想の人の目標ライン） -->
+        <div id="statsTab" class="tab-content" style="display:none;">
+          <div class="card">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+              <div>
+                <h2 style="font-size:1.1rem;">日別リリース角度の統計推移</h2>
+                <p style="font-size:0.82rem; color:var(--muted);">「履歴」タブで各日1つ選択された代表データと、理想の人のスロー角度（点線）を比較します</p>
+              </div>
+              <div class="mode-switch" style="width:280px; margin-bottom:0;">
+                <button class="chart-type-btn mode-btn active" data-chart-throw="backhand">バックハンド</button>
+                <button class="chart-type-btn mode-btn" data-chart-throw="forehand">サイド（フォア）</button>
+              </div>
             </div>
-            <div class="metric-box">
-              <div id="thirdMetricLabel" class="metric-label">肩の水平展開角</div>
-              <div id="thirdMetricVal" class="metric-val" style="color:#22c55e;">--°</div>
-            </div>
-            <div class="metric-box">
-              <div class="metric-label">体幹の傾き</div>
-              <div id="leanAngleVal" class="metric-val" style="color:#eab308;">--°</div>
-            </div>
-          </div>
 
-          <div class="save-bar">
-            <div style="display:flex; align-items:center; gap:6px;">
-              <span style="font-size:0.78rem; color:var(--muted);">記録日:</span>
-              <input type="date" id="recordDateInput" style="padding:5px 8px; font-size:0.8rem; width:auto;" />
+            <!-- 理想の人のスロー角度設定 -->
+            <div class="ideal-panel">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                <span style="font-size:0.86rem; font-weight:700; color:#d8b4fe;">理想の人のスロー角度（目標ライン）</span>
+                <button id="clearIdealBtn" style="padding:4px 8px; font-size:0.74rem; background:#334155;">目標をクリア</button>
+              </div>
+              <div class="ideal-inputs">
+                <div>
+                  <label style="font-size:0.72rem; color:var(--muted);">肘の角度 (°)</label>
+                  <input type="number" id="idealElbowInput" min="0" max="180" placeholder="例: 168" />
+                </div>
+                <div>
+                  <label id="idealThirdLabel" style="font-size:0.72rem; color:var(--muted);">肩の水平展開角 (°)</label>
+                  <input type="number" id="idealThirdInput" min="0" max="180" placeholder="例: 145" />
+                </div>
+                <div>
+                  <label style="font-size:0.72rem; color:var(--muted);">体幹の傾き (°)</label>
+                  <input type="number" id="idealLeanInput" min="0" max="180" placeholder="例: 20" />
+                </div>
+                <button id="saveIdealManualBtn" class="ideal-btn" style="padding:9px 14px; font-size:0.8rem;">目標を保存</button>
+              </div>
             </div>
-            <button id="saveAnglesBtn" class="primary" style="padding:7px 14px; font-size:0.82rem;" disabled>この日の角度を記録（AI学習）</button>
-          </div>
 
-          <div id="adviceContainer" class="advice-list">
-            <div class="advice-item">
-              <div class="advice-title">解析待機中</div>
-              <div>動画を最後まで再生すると自動でリリース瞬間を検出します。位置がズレていればコマ送りで合わせて「この日の角度を記録」を押すと、角度の保存と同時にAIの検出精度も自動学習されます。</div>
+            <div class="chart-wrapper">
+              <div class="legend">
+                <span><i class="dot" style="background:#38bdf8;"></i>肘の角度</span>
+                <span><i class="dot" style="background:#22c55e;"></i><span id="chartThirdLegend">肩の水平展開角</span></span>
+                <span><i class="dot" style="background:#eab308;"></i>体幹の傾き</span>
+                <span style="color:#d8b4fe;"><i class="dash-line" style="border-color:#c084fc;"></i>点線 = 理想の人の角度</span>
+              </div>
+              <canvas id="angleChart"></canvas>
             </div>
-          </div>
-
-          <div class="learn-footer">
-            <span id="weightDebugText">AI学習状態: 標準モデル</span>
-            <!-- リセットは管理者ログイン時のみ表示 -->
-            <button id="resetLearnBtn" class="admin-only" style="padding:4px 8px; font-size:0.72rem; background:#1e293b; border:1px solid #475569;">学習リセット（管理者）</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- タブ2: 角度推移グラフ（日別） -->
-    <div id="progressTab" class="tab-content" style="display:none;">
-      <div class="card">
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
-          <div>
-            <h2 style="font-size:1.1rem;">日別リリース角度推移</h2>
-            <p style="font-size:0.82rem; color:var(--muted);">日ごとの平均角度（°）の推移を表示します</p>
-          </div>
-          <div class="row">
-            <button id="exportDataBtn" style="font-size:0.78rem;">データ書き出し(JSON)</button>
-            <label class="btn" style="font-size:0.78rem;">
-              データ復元
-              <input type="file" id="importDataInput" accept=".json" />
-            </label>
           </div>
         </div>
 
-        <div class="mode-switch" style="max-width:360px; margin-bottom:10px;">
-          <button class="chart-type-btn mode-btn active" data-chart-throw="backhand">バックハンド推移</button>
-          <button class="chart-type-btn mode-btn" data-chart-throw="forehand">サイド（フォア）推移</button>
-        </div>
+        <!-- タブ3: 履歴（全件保存＋1日1個を統計用に選択） -->
+        <div id="historyTab" class="tab-content" style="display:none;">
+          <div class="card">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+              <div>
+                <h2 style="font-size:1.1rem;">全記録履歴（統計用の1日1個を選択）</h2>
+                <p style="font-size:0.82rem; color:var(--muted);">記録したデータはすべてここに保存されます。各日付・種別ごとに「★ 統計に採用」を1つ選ぶと統計グラフに反映されます。</p>
+              </div>
+              <div class="row">
+                <button id="exportDataBtn" style="font-size:0.78rem;">データ書き出し(JSON)</button>
+                <label class="btn" style="font-size:0.78rem;">
+                  データ復元
+                  <input type="file" id="importDataInput" accept=".json" />
+                </label>
+              </div>
+            </div>
 
-        <div class="chart-wrapper">
-          <div class="legend">
-            <span><i class="dot" style="background:#38bdf8;"></i>肘の角度 (°)</span>
-            <span><i class="dot" style="background:#22c55e;"></i><span id="chartThirdLegend">肩の水平展開角 (°)</span></span>
-            <span><i class="dot" style="background:#eab308;"></i>体幹の傾き (°)</span>
+            <div style="overflow-x:auto;">
+              <table class="history-table">
+                <thead>
+                  <tr>
+                    <th>統計採用</th>
+                    <th>日付</th>
+                    <th>種別</th>
+                    <th>肘の角度</th>
+                    <th>肩 / 脇の角度</th>
+                    <th>体幹の傾き</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="historyTableBody"></tbody>
+              </table>
+            </div>
           </div>
-          <canvas id="angleChart"></canvas>
         </div>
-
-        <h3 style="font-size:0.95rem; margin-top:18px;">角度記録一覧</h3>
-        <div style="overflow-x:auto;">
-          <table class="history-table">
-            <thead>
-              <tr>
-                <th>日付</th>
-                <th>種別</th>
-                <th>肘の角度</th>
-                <th>肩 / 脇の角度</th>
-                <th>体幹の傾き</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody id="historyTableBody"></tbody>
-          </table>
-        </div>
-      </div>
+      </main>
     </div>
   </div>
 
@@ -315,14 +433,12 @@
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
 
-    // 管理者設定（リセット権限用）
     const ADMIN_NAME = "44";
     const ADMIN_PIN = "4444";
 
-    // ※ 学習モデルは localStorage 保存なので「この端末（このブラウザ）」の中だけで共有されます
     const SHARED_MODEL_KEY = "ultimate_shared_release_model_v2";
     const CURRENT_USER_KEY = "ultimate_analyzer_current_user_v2";
-    const MAX_LEARN_COUNT = 200; // この端末での学習上限
+    const MAX_LEARN_COUNT = 200;
 
     const defaultSharedModel = () => ({
       backhand: { weights: [1.0, 0.2, 0.3, 0.3], count: 0 },
@@ -332,9 +448,8 @@
     let sharedModel = JSON.parse(localStorage.getItem(SHARED_MODEL_KEY)) || defaultSharedModel();
     let currentUser = null;
     let isAdmin = false;
-    let learnedInCurrentVideo = false; // 1動画につき1回だけ学習を実行するロック
+    let learnedInCurrentVideo = false;
 
-    // 【修正1】toISOString() は UTC なので日本時間の0〜9時に前日になる → ローカル日付で生成
     function localDateStr(d = new Date()) {
       const y = d.getFullYear();
       const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -346,13 +461,15 @@
 
     const defaultUserData = () => ({
       pin: "",
-      records: []
+      records: [], // { id, date, throwType, elbowAngle, thirdAngle, leanAngle, selectedForStat }
+      idealAngles: {
+        backhand: null, // { elbowAngle, thirdAngle, leanAngle }
+        forehand: null
+      }
     });
 
     let userData = defaultUserData();
 
-    // 【修正5】旧形式(scores)も含め、記録を安全な形に正規化する（ログイン・復元で共通利用）
-    // 日付は innerHTML に埋め込まれるため、YYYY-MM-DD 形式以外は捨てる（不正JSON対策）
     function normalizeRecords(data) {
       const list = Array.isArray(data && data.records)
         ? data.records
@@ -376,10 +493,30 @@
           throwType: r.throwType,
           elbowAngle: elbow,
           thirdAngle: third,
-          leanAngle: lean
+          leanAngle: lean,
+          selectedForStat: Boolean(r.selectedForStat)
         });
       });
       return { cleaned, dropped: list.length - cleaned.length };
+    }
+
+    // 同じ日付・同じ種別の中で統計採用フラグを1つだけに揃える
+    function ensureOneSelectedPerDay(records) {
+      const groups = new Map();
+      for (const r of records) {
+        const key = `${r.throwType}_${r.date}`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(r);
+      }
+      for (const list of groups.values()) {
+        const chosen = list.filter((x) => x.selectedForStat);
+        if (chosen.length === 0) {
+          // 未選択なら一番新しい記録を代表にする
+          list.sort((a, b) => b.id - a.id)[0].selectedForStat = true;
+        } else if (chosen.length > 1) {
+          chosen.slice(1).forEach((x) => (x.selectedForStat = false));
+        }
+      }
     }
 
     function saveSharedModel() {
@@ -389,9 +526,12 @@
 
     function saveUserData() {
       if (!currentUser) return;
+      ensureOneSelectedPerDay(userData.records);
       localStorage.setItem(`ultimate_user_data_${currentUser}`, JSON.stringify(userData));
       updateLearnerUI();
-      renderChartAndHistory();
+      syncIdealInputs();
+      renderHistory();
+      renderChart();
     }
 
     function loginAs(username, pin = "") {
@@ -416,6 +556,9 @@
         }
         parsed.records = normalizeRecords(parsed).cleaned;
         delete parsed.scores;
+        if (!parsed.idealAngles) {
+          parsed.idealAngles = { backhand: null, forehand: null };
+        }
         userData = parsed;
       } else {
         userData = defaultUserData();
@@ -463,15 +606,21 @@
       }
     }
 
-    // --- タブ切替 ---
-    document.querySelectorAll(".main-tab-btn").forEach((btn) => {
+    // --- 左側縦ナビゲーション切替 ---
+    document.querySelectorAll(".side-tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".main-tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".side-tab-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         const target = btn.dataset.tab;
         document.querySelectorAll(".tab-content").forEach((c) => (c.style.display = "none"));
         document.getElementById(target).style.display = "block";
-        if (target === "progressTab") renderChartAndHistory();
+        if (target === "statsTab") {
+          syncIdealInputs();
+          renderChart();
+        }
+        if (target === "historyTab") {
+          renderHistory();
+        }
       });
     });
 
@@ -497,7 +646,6 @@
     let frameHistory = [];
     let predictedRelease = null;
 
-    // 【修正2】コマ送りを動画のfpsに合わせる（以前は 1/30 秒固定で、120〜240fps動画だと数コマ飛んでいた）
     const COMMON_FPS = [24, 25, 30, 50, 60, 100, 120, 240];
     let estimatedFps = null;
     let fpsSamples = [];
@@ -538,7 +686,6 @@
           fpsSamples.push(d);
           if (fpsSamples.length > 90) fpsSamples.shift();
           if (fpsSamples.length >= 10) {
-            // 再生中にコマ落ちがあっても最短間隔=本来のフレーム間隔に近いので、下位10%を採用
             const sorted = [...fpsSamples].sort((a, b) => a - b);
             const d10 = sorted[Math.floor(sorted.length * 0.1)];
             const fps = snapFps(1 / d10);
@@ -629,7 +776,6 @@
       video.src = URL.createObjectURL(file);
       placeholder.style.display = "none";
       resetTracking();
-      // 動画が変わったのでfps判定もやり直す
       estimatedFps = null;
       fpsSamples = [];
       lastMediaTime = null;
@@ -782,7 +928,6 @@
       const armpitAngle = calcAngle3D(throwHip, throwShoulder, elbow);
       const shoulderOpenAngle = calcAngle3D(oppShoulder, throwShoulder, elbow);
 
-      // 体幹の傾き：肩-腰ラインが鉛直方向から何度ずれているか（向きは区別しない＝前傾/後傾/横傾きの合算）
       const dx = throwShoulder.x - throwHip.x;
       const dy = throwHip.y - throwShoulder.y;
       const dz = throwShoulder.z - throwHip.z;
@@ -800,8 +945,12 @@
       const saveBtn = document.getElementById("saveAnglesBtn");
       saveBtn.disabled = false;
       saveBtn.textContent = learnedInCurrentVideo
-        ? "この日の角度を記録"
-        : "この日の角度を記録（AI学習）";
+        ? "履歴に記録"
+        : "履歴に記録（AI学習）";
+
+      const idealBtn = document.getElementById("saveAsIdealBtn");
+      idealBtn.disabled = false;
+      idealBtn.textContent = "理想の人の角度として統計に登録";
 
       let speed = 0;
       let accel = 0;
@@ -846,20 +995,13 @@
       document.getElementById("leanAngleVal").textContent = `${m.leanAngle}°`;
     }
 
-    // 全員参加型・安全フィルター＆1動画1回制限付き学習
     function safeCrowdLearn(correctFeatures, correctTime) {
       if (!correctFeatures || learnedInCurrentVideo) return false;
       const model = sharedModel[throwType];
       if (model.count >= MAX_LEARN_COUNT) return false;
+      if (correctFeatures[0] < 0.25) return false;
 
-      // 安全フィルター：手首速度が極端に低いフレーム（構え中やフォロースルー後の静止状態）は誤操作とみなして学習除外
-      if (correctFeatures[0] < 0.25) {
-        return false;
-      }
-
-      // マイルドな学習率（0.05）で多くの人のデータを少しずつ平均化して取り込む
       const lr = 0.05;
-
       if (predictedRelease && predictedRelease.normFeatures && Math.abs(predictedRelease.time - correctTime) > 0.03) {
         const predF = predictedRelease.normFeatures;
         for (let i = 0; i < 4; i++) {
@@ -885,12 +1027,12 @@
       const advices = [];
       document.getElementById("panelTitle").textContent = isAuto
         ? "リリース角度計測（AI予測瞬間）"
-        : "リリース角度計測（確定・記録済）";
+        : "リリース角度計測（確定済）";
 
       if (learnedMessage) {
         advices.push({
           type: "good",
-          title: "AIのリリース判定を更新しました",
+          title: "記録＆学習完了",
           text: learnedMessage
         });
       }
@@ -912,11 +1054,10 @@
               : "体が被りすぎています。踏み込み足を半歩外へ調整してください。"
           });
         }
-        // 【修正4】傾きの向き（前/後/横）は計測できないので、断定的な前後のアドバイスをやめて中立の表現に変更
         advices.push(
           leanAngle >= 12 && leanAngle <= 30
             ? { type: "good", title: `体幹の傾き: ${leanAngle}° / 打点: ${heightLabel}`, text: "体幹の傾きが目安の範囲内です（向きは判定していません）。" }
-            : { type: "warn", title: `体幹の傾き: ${leanAngle}°（目安: 12°〜30°）`, text: leanAngle < 12 ? "体幹がほぼ直立しています。踏み込みに合わせて、体を投げる方向へ預ける余地がないか確認しましょう。" : "体幹の傾きが大きめです。動画を見て、傾きの向きが意図したものか確認してください。" }
+            : { type: "warn", title: `体幹の傾き: ${leanAngle}°（目安: 12°〜30°）`, text: leanAngle < 12 ? "体幹がほぼ直立しています。踏み込みに合わせて体を預ける余地がないか確認しましょう。" : "体幹の傾きが大きめです。動画を見て傾きの向きが意図したものか確認してください。" }
         );
       } else {
         if (elbowAngle >= 120 && elbowAngle <= 155) {
@@ -937,7 +1078,6 @@
             text: armpitAngle > 55 ? "腕が体から離れすぎています。脇を軽く締めて腰の回転と連動させましょう。" : "リリース空間を少し外側に作ってください。"
           });
         }
-        // 【修正3】サイド(フォア)の体幹評価が常に「good」になっていた → しきい値で判定（目安は暫定）
         const leanOk = leanAngle >= 10 && leanAngle <= 35;
         const baseText = heightLabel === "ロー(腰下)"
           ? "IOや低いブレイクスローに有効な打点です。"
@@ -948,9 +1088,7 @@
             : {
                 type: "warn",
                 title: `体幹の傾き: ${leanAngle}°（目安: 10°〜35°） / 打点: ${heightLabel}`,
-                text: (leanAngle < 10
-                  ? "体幹がほぼ直立しています。"
-                  : "体幹の傾きが大きめです。") + baseText
+                text: (leanAngle < 10 ? "体幹がほぼ直立しています。" : "体幹の傾きが大きめです。") + baseText
               }
         );
       }
@@ -960,100 +1098,179 @@
         .join("");
     }
 
-    // --- 「この日の角度を記録」ボタンで保存 ＋ 1動画1回だけAI学習を実行 ---
+    // --- 履歴に全件保存（新しい記録をその日の統計代表に自動設定） ---
     document.getElementById("saveAnglesBtn").addEventListener("click", () => {
       if (!latestMetrics) return;
       video.pause();
 
       const dateVal = document.getElementById("recordDateInput").value || todayStr;
+      // 同日・同種別の既存選択を一旦解除し、今回記録したものをデフォルト代表にする（履歴タブで変更可）
+      userData.records.forEach((r) => {
+        if (r.date === dateVal && r.throwType === throwType) {
+          r.selectedForStat = false;
+        }
+      });
+
       userData.records.push({
         id: Date.now(),
         date: dateVal,
         throwType: throwType,
         elbowAngle: latestMetrics.elbowAngle,
         thirdAngle: throwType === "backhand" ? latestMetrics.shoulderOpenAngle : latestMetrics.armpitAngle,
-        leanAngle: latestMetrics.leanAngle
+        leanAngle: latestMetrics.leanAngle,
+        selectedForStat: true
       });
 
-      // 1動画につき1回だけリリース位置の学習も実行
       const didLearn = safeCrowdLearn(latestFeatures, video.currentTime);
-
       chartThrowType = throwType;
       document.querySelectorAll(".chart-type-btn").forEach((b) => {
         b.classList.toggle("active", b.dataset.chartThrow === chartThrowType);
       });
       saveUserData();
 
-      if (didLearn) {
-        const count = sharedModel[throwType].count;
-        runDiagnosis(
-          latestMetrics,
-          false,
-          `記録したリリース位置（${video.currentTime.toFixed(2)}s）をAIの検出基準に学習させました（累計 ${count} 件）。`
-        );
-      } else {
-        runDiagnosis(latestMetrics, false);
-      }
+      runDiagnosis(
+        latestMetrics,
+        false,
+        didLearn
+          ? `履歴に全件保存し、AIの検出基準も学習しました（累計 ${sharedModel[throwType].count} 件）。`
+          : "履歴に保存しました。「履歴」タブから統計に使う1日1個の記録を切り替えられます。"
+      );
 
       const btn = document.getElementById("saveAnglesBtn");
-      btn.textContent = didLearn ? "記録＆AI学習完了 ✓" : "角度を記録しました ✓";
+      btn.textContent = "履歴に記録しました ✓";
       btn.disabled = true;
     });
 
+    // --- 動画から計測した角度を「理想の人のスロー角度」として登録 ---
+    document.getElementById("saveAsIdealBtn").addEventListener("click", () => {
+      if (!latestMetrics) return;
+      video.pause();
+      userData.idealAngles[throwType] = {
+        elbowAngle: latestMetrics.elbowAngle,
+        thirdAngle: throwType === "backhand" ? latestMetrics.shoulderOpenAngle : latestMetrics.armpitAngle,
+        leanAngle: latestMetrics.leanAngle
+      };
+      chartThrowType = throwType;
+      document.querySelectorAll(".chart-type-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.chartThrow === chartThrowType);
+      });
+      saveUserData();
+      const btn = document.getElementById("saveAsIdealBtn");
+      btn.textContent = "理想の角度として登録完了 ✓";
+      btn.disabled = true;
+    });
+
+    // --- 統計タブ：種別切替 & 理想角度の手動保存 ---
     document.querySelectorAll(".chart-type-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".chart-type-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         chartThrowType = btn.dataset.chartThrow;
-        document.getElementById("chartThirdLegend").textContent =
-          chartThrowType === "backhand" ? "肩の水平展開角 (°)" : "脇の開き角 (°)";
-        renderChartAndHistory();
+        const label = chartThrowType === "backhand" ? "肩の水平展開角" : "脇の開き角";
+        document.getElementById("chartThirdLegend").textContent = label;
+        document.getElementById("idealThirdLabel").textContent = `${label} (°)`;
+        syncIdealInputs();
+        renderChart();
       });
     });
 
-    function renderChartAndHistory() {
+    function syncIdealInputs() {
+      const target = userData.idealAngles && userData.idealAngles[chartThrowType];
+      document.getElementById("idealElbowInput").value = target ? target.elbowAngle : "";
+      document.getElementById("idealThirdInput").value = target ? target.thirdAngle : "";
+      document.getElementById("idealLeanInput").value = target ? target.leanAngle : "";
+    }
+
+    document.getElementById("saveIdealManualBtn").addEventListener("click", () => {
+      const eVal = Number(document.getElementById("idealElbowInput").value);
+      const tVal = Number(document.getElementById("idealThirdInput").value);
+      const lVal = Number(document.getElementById("idealLeanInput").value);
+      if (![eVal, tVal, lVal].every((v) => Number.isFinite(v) && v >= 0 && v <= 180)) {
+        return alert("0〜180の角度を3つすべて入力してください");
+      }
+      userData.idealAngles[chartThrowType] = {
+        elbowAngle: Math.round(eVal),
+        thirdAngle: Math.round(tVal),
+        leanAngle: Math.round(lVal)
+      };
+      saveUserData();
+      alert("理想の人のスロー角度を保存しました！");
+    });
+
+    document.getElementById("clearIdealBtn").addEventListener("click", () => {
+      userData.idealAngles[chartThrowType] = null;
+      saveUserData();
+    });
+
+    // --- 履歴タブ描画（全件表示＆1日1個選択） ---
+    function renderHistory() {
       const tbody = document.getElementById("historyTableBody");
       const sortedDesc = [...userData.records].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
 
       if (sortedDesc.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted); text-align:center;">まだ記録がありません。「フォーム解析＆角度計測」タブで保存してください。</td></tr>`;
-      } else {
-        tbody.innerHTML = sortedDesc
-          .map(
-            (r) => `
-          <tr>
-            <td>${r.date}</td>
-            <td>${r.throwType === "backhand" ? "バック" : "サイド"}</td>
-            <td style="font-weight:700; color:#38bdf8;">${r.elbowAngle}°</td>
-            <td style="font-weight:700; color:#22c55e;">${r.thirdAngle}°</td>
-            <td style="font-weight:700; color:#eab308;">${r.leanAngle}°</td>
-            <td><button class="del-record-btn" data-id="${r.id}" style="padding:3px 8px; font-size:0.75rem; background:#334155;">削除</button></td>
-          </tr>
-        `
-          )
-          .join("");
-
-        tbody.querySelectorAll(".del-record-btn").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            const id = Number(btn.dataset.id);
-            userData.records = userData.records.filter((item) => item.id !== id);
-            saveUserData();
-          });
-        });
+        tbody.innerHTML = `<tr><td colspan="7" style="color:var(--muted); text-align:center;">まだ履歴がありません。「入力」タブで動画を解析して記録してください。</td></tr>`;
+        return;
       }
 
+      tbody.innerHTML = sortedDesc
+        .map(
+          (r) => `
+        <tr class="${r.selectedForStat ? "selected-day-row" : ""}">
+          <td>
+            <button class="star-btn ${r.selectedForStat ? "active" : ""}" data-id="${r.id}">
+              ${r.selectedForStat ? "★ 統計に採用中" : "☆ 統計に選ぶ"}
+            </button>
+          </td>
+          <td>${r.date}</td>
+          <td>${r.throwType === "backhand" ? "バック" : "サイド"}</td>
+          <td style="font-weight:700; color:#38bdf8;">${r.elbowAngle}°</td>
+          <td style="font-weight:700; color:#22c55e;">${r.thirdAngle}°</td>
+          <td style="font-weight:700; color:#eab308;">${r.leanAngle}°</td>
+          <td><button class="del-record-btn" data-id="${r.id}" style="padding:3px 8px; font-size:0.75rem; background:#334155;">削除</button></td>
+        </tr>
+      `
+        )
+        .join("");
+
+      // 1日1個選択ボタン
+      tbody.querySelectorAll(".star-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = Number(btn.dataset.id);
+          const target = userData.records.find((item) => item.id === id);
+          if (!target) return;
+          userData.records.forEach((item) => {
+            if (item.date === target.date && item.throwType === target.throwType) {
+              item.selectedForStat = item.id === id;
+            }
+          });
+          saveUserData();
+        });
+      });
+
+      // 削除ボタン
+      tbody.querySelectorAll(".del-record-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = Number(btn.dataset.id);
+          userData.records = userData.records.filter((item) => item.id !== id);
+          saveUserData();
+        });
+      });
+    }
+
+    // --- 統計タブ描画（1日1個の選択済みデータ＋理想ライン） ---
+    function renderChart() {
       const chartCanvas = document.getElementById("angleChart");
       const dpr = window.devicePixelRatio || 1;
       const rect = chartCanvas.getBoundingClientRect();
       if (rect.width === 0) return;
       chartCanvas.width = rect.width * dpr;
-      chartCanvas.height = 280 * dpr;
+      chartCanvas.height = 300 * dpr;
       const c = chartCanvas.getContext("2d");
       c.scale(dpr, dpr);
 
       const W = rect.width;
-      const H = 280;
-      const pad = { top: 20, right: 24, bottom: 36, left: 42 };
+      const H = 300;
+      const pad = { top: 22, right: 32, bottom: 36, left: 42 };
       const plotW = W - pad.left - pad.right;
       const plotH = H - pad.top - pad.bottom;
 
@@ -1074,68 +1291,87 @@
         c.fillText(`${deg}°`, pad.left - 8, y + 4);
       }
 
-      const filtered = userData.records.filter((r) => r.throwType === chartThrowType);
-      const dates = [...new Set(filtered.map((s) => s.date))].sort();
+      const getY = (deg) => pad.top + plotH - (Math.min(180, Math.max(0, deg)) / 180) * plotH;
 
-      if (dates.length === 0) {
+      // 理想の人の角度（点線水平ライン）を描画
+      const ideal = userData.idealAngles && userData.idealAngles[chartThrowType];
+      if (ideal) {
+        const drawIdealLine = (val, color, label) => {
+          const y = getY(val);
+          c.save();
+          c.strokeStyle = color;
+          c.lineWidth = 1.5;
+          c.setLineDash([5, 5]);
+          c.beginPath();
+          c.moveTo(pad.left, y);
+          c.lineTo(W - pad.right, y);
+          c.stroke();
+          c.fillStyle = color;
+          c.font = "bold 10px sans-serif";
+          c.textAlign = "right";
+          c.fillText(`理想${label}:${val}°`, W - pad.right - 2, y - 4);
+          c.restore();
+        };
+        drawIdealLine(ideal.elbowAngle, "#7dd3fc", "肘");
+        drawIdealLine(ideal.thirdAngle, "#86efac", chartThrowType === "backhand" ? "肩" : "脇");
+        drawIdealLine(ideal.leanAngle, "#fde047", "体幹");
+      }
+
+      // 各日付で「selectedForStat === true」の1個だけを抽出
+      const selectedRecords = userData.records
+        .filter((r) => r.throwType === chartThrowType && r.selectedForStat)
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      if (selectedRecords.length === 0) {
         c.fillStyle = "#94a3b8";
         c.textAlign = "center";
         c.font = "13px sans-serif";
         c.fillText(
-          `${chartThrowType === "backhand" ? "バックハンド" : "サイド"}の角度を記録するとここに日別推移が表示されます`,
+          `${chartThrowType === "backhand" ? "バックハンド" : "サイド"}の履歴を記録するとここに統計が表示されます`,
           W / 2,
           H / 2
         );
         return;
       }
 
-      const getDailyAngleAvg = (key) =>
-        dates.map((d) => {
-          const items = filtered.filter((s) => s.date === d);
-          return items.reduce((sum, x) => sum + x[key], 0) / items.length;
-        });
-
-      const elbowSeries = getDailyAngleAvg("elbowAngle");
-      const thirdSeries = getDailyAngleAvg("thirdAngle");
-      const leanSeries = getDailyAngleAvg("leanAngle");
-
       const getX = (idx) =>
-        dates.length === 1 ? pad.left + plotW / 2 : pad.left + (idx / (dates.length - 1)) * plotW;
-      const getY = (deg) => pad.top + plotH - (Math.min(180, Math.max(0, deg)) / 180) * plotH;
+        selectedRecords.length === 1
+          ? pad.left + plotW / 2
+          : pad.left + (idx / (selectedRecords.length - 1)) * plotW;
 
       c.textAlign = "center";
       c.fillStyle = "#94a3b8";
-      dates.forEach((d, i) => {
-        c.fillText(d.slice(5), getX(i), H - 12);
+      selectedRecords.forEach((r, i) => {
+        c.fillText(r.date.slice(5), getX(i), H - 12);
       });
 
-      function drawSeries(series, color) {
+      function drawSeries(key, color) {
         c.strokeStyle = color;
         c.fillStyle = color;
         c.lineWidth = 2.5;
         c.beginPath();
-        series.forEach((val, i) => {
+        selectedRecords.forEach((r, i) => {
           const x = getX(i);
-          const y = getY(val);
+          const y = getY(r[key]);
           if (i === 0) c.moveTo(x, y);
           else c.lineTo(x, y);
         });
         c.stroke();
 
-        series.forEach((val, i) => {
+        selectedRecords.forEach((r, i) => {
           const x = getX(i);
-          const y = getY(val);
+          const y = getY(r[key]);
           c.beginPath();
           c.arc(x, y, 4.5, 0, Math.PI * 2);
           c.fill();
           c.font = "bold 11px sans-serif";
-          c.fillText(`${Math.round(val)}°`, x, y - 9);
+          c.fillText(`${Math.round(r[key])}°`, x, y - 9);
         });
       }
 
-      drawSeries(elbowSeries, "#38bdf8");
-      drawSeries(thirdSeries, "#22c55e");
-      drawSeries(leanSeries, "#eab308");
+      drawSeries("elbowAngle", "#38bdf8");
+      drawSeries("thirdAngle", "#22c55e");
+      drawSeries("leanAngle", "#eab308");
     }
 
     document.getElementById("exportDataBtn").addEventListener("click", () => {
@@ -1148,7 +1384,6 @@
       a.click();
     });
 
-    // 【修正5】復元：旧形式(scores)でも落ちないよう正規化。パスコードは復元ファイルで上書きしない
     document.getElementById("importDataInput").addEventListener("change", (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -1165,7 +1400,11 @@
             return;
           }
           const { cleaned, dropped } = normalizeRecords(imported.data);
-          userData = { pin: userData.pin || "", records: cleaned };
+          userData = {
+            pin: userData.pin || "",
+            records: cleaned,
+            idealAngles: imported.data.idealAngles || { backhand: null, forehand: null }
+          };
           saveUserData();
           alert(
             dropped > 0
@@ -1177,7 +1416,7 @@
         }
       };
       reader.readAsText(file);
-      e.target.value = ""; // 同じファイルを続けて選んでも反応するように
+      e.target.value = "";
     });
 
     updateFpsInfo();
