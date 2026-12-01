@@ -6,7 +6,7 @@
   <title>Ultimate Throw Analyzer</title>
   <link rel="modulepreload" href="./libs/vision_bundle.mjs" />
   <link rel="preload" href="./libs/wasm/vision_wasm_internal.wasm" as="fetch" crossorigin />
-  <link rel="preload" href="./libs/pose_landmarker_lite.task" as="fetch" crossorigin />
+  <link rel="preload" href="./libs/pose_landmarker_full.task" as="fetch" crossorigin />
   <style>
     :root {
       --bg: #0f172a; --panel: #1e293b; --text: #f8fafc; --muted: #94a3b8;
@@ -761,7 +761,7 @@
         const vision = await FilesetResolver.forVisionTasks("./libs/wasm");
         poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
           baseOptions: {
-            modelAssetPath: "./libs/pose_landmarker_lite.task",
+            modelAssetPath: "./libs/pose_landmarker_full.task",
             delegate: "CPU"
           },
           runningMode: "VIDEO",
