@@ -164,6 +164,7 @@
       background: #0f172a; border: 1px solid #475569; border-radius: 10px;
       padding: 12px 14px; margin-bottom: 12px;
     }
+    .ideal-note { font-size: 0.74rem; color: var(--muted); margin-top: 4px; }
     .ideal-inputs {
       display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 8px; align-items: end; margin-top: 8px;
     }
@@ -177,6 +178,21 @@
     .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.8rem; margin-bottom: 8px; align-items: center; }
     .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; }
     .dash-line { width: 14px; height: 0; border-top: 2px dashed; display: inline-block; margin-right: 5px; vertical-align: middle; }
+
+    /* 理想との差パネル */
+    .diff-panel {
+      background: #0f172a; border: 1px solid #334155; border-radius: 10px;
+      padding: 12px 14px; margin-top: 12px;
+    }
+    .diff-title { font-size: 0.86rem; font-weight: 700; color: #d8b4fe; margin-bottom: 6px; }
+    .diff-table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    .diff-table th, .diff-table td { padding: 7px 8px; border-bottom: 1px solid #1e293b; text-align: left; }
+    .diff-table th { color: var(--muted); font-weight: 600; }
+    .diff-chip { display: inline-block; padding: 2px 9px; border-radius: 999px; font-weight: 800; font-size: 0.8rem; }
+    .diff-chip.good { background: rgba(34, 197, 94, 0.18); color: var(--good); }
+    .diff-chip.warn { background: rgba(234, 179, 8, 0.18); color: var(--warn); }
+    .diff-chip.bad { background: rgba(239, 68, 68, 0.18); color: var(--bad); }
+    .diff-hint { font-size: 0.78rem; color: var(--muted); }
 
     /* 履歴テーブル */
     .history-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.83rem; }
@@ -354,6 +370,7 @@
                 <span style="font-size:0.86rem; font-weight:700; color:#d8b4fe;">理想の人のスロー角度（目標ライン）</span>
                 <button id="clearIdealBtn" style="padding:4px 8px; font-size:0.74rem; background:#334155;">目標をクリア</button>
               </div>
+              <p class="ideal-note">※ 理想も自分も、同じ位置・同じ向きから撮影した動画で測った角度を使うと比較しやすくなります（カメラの向きで角度が変わります）。</p>
               <div class="ideal-inputs">
                 <div>
                   <label style="font-size:0.72rem; color:var(--muted);">肘の角度 (°)</label>
@@ -380,6 +397,9 @@
               </div>
               <canvas id="angleChart"></canvas>
             </div>
+
+            <!-- 理想との差 -->
+            <div id="idealDiffPanel" class="diff-panel"></div>
           </div>
         </div>
 
@@ -500,6 +520,22 @@
       return { cleaned, dropped: list.length - cleaned.length };
     }
 
+    // 理想角度の検証：3つとも 0〜180 の数値でなければ null（手編集したJSON対策）
+    function normalizeIdeal(v) {
+      if (!v) return null;
+      const e = Number(v.elbowAngle);
+      const t = Number(v.thirdAngle);
+      const l = Number(v.leanAngle);
+      if (![e, t, l].every((x) => Number.isFinite(x) && x >= 0 && x <= 180)) return null;
+      return { elbowAngle: Math.round(e), thirdAngle: Math.round(t), leanAngle: Math.round(l) };
+    }
+    function normalizeIdealAngles(obj) {
+      return {
+        backhand: normalizeIdeal(obj && obj.backhand),
+        forehand: normalizeIdeal(obj && obj.forehand)
+      };
+    }
+
     // 同じ日付・同じ種別の中で統計採用フラグを1つだけに揃える
     function ensureOneSelectedPerDay(records) {
       const groups = new Map();
@@ -512,7 +548,7 @@
         const chosen = list.filter((x) => x.selectedForStat);
         if (chosen.length === 0) {
           // 未選択なら一番新しい記録を代表にする
-          list.sort((a, b) => b.id - a.id)[0].selectedForStat = true;
+          [...list].sort((a, b) => b.id - a.id)[0].selectedForStat = true;
         } else if (chosen.length > 1) {
           chosen.slice(1).forEach((x) => (x.selectedForStat = false));
         }
@@ -556,9 +592,7 @@
         }
         parsed.records = normalizeRecords(parsed).cleaned;
         delete parsed.scores;
-        if (!parsed.idealAngles) {
-          parsed.idealAngles = { backhand: null, forehand: null };
-        }
+        parsed.idealAngles = normalizeIdealAngles(parsed.idealAngles);
         userData = parsed;
       } else {
         userData = defaultUserData();
@@ -1098,6 +1132,19 @@
         .join("");
     }
 
+    // 【バグ修正】グラフの種別(バック/フォア)を切り替える処理を1か所に集約。
+    // 以前は統計タブのボタンを押したときしか凡例・入力欄のラベルが更新されず、
+    // 記録保存で自動切替された場合にラベルと数値が食い違っていた。
+    function setChartThrow(type) {
+      chartThrowType = type;
+      document.querySelectorAll(".chart-type-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.chartThrow === type);
+      });
+      const label = type === "backhand" ? "肩の水平展開角" : "脇の開き角";
+      document.getElementById("chartThirdLegend").textContent = label;
+      document.getElementById("idealThirdLabel").textContent = `${label} (°)`;
+    }
+
     // --- 履歴に全件保存（新しい記録をその日の統計代表に自動設定） ---
     document.getElementById("saveAnglesBtn").addEventListener("click", () => {
       if (!latestMetrics) return;
@@ -1122,10 +1169,7 @@
       });
 
       const didLearn = safeCrowdLearn(latestFeatures, video.currentTime);
-      chartThrowType = throwType;
-      document.querySelectorAll(".chart-type-btn").forEach((b) => {
-        b.classList.toggle("active", b.dataset.chartThrow === chartThrowType);
-      });
+      setChartThrow(throwType);
       saveUserData();
 
       runDiagnosis(
@@ -1150,10 +1194,7 @@
         thirdAngle: throwType === "backhand" ? latestMetrics.shoulderOpenAngle : latestMetrics.armpitAngle,
         leanAngle: latestMetrics.leanAngle
       };
-      chartThrowType = throwType;
-      document.querySelectorAll(".chart-type-btn").forEach((b) => {
-        b.classList.toggle("active", b.dataset.chartThrow === chartThrowType);
-      });
+      setChartThrow(throwType);
       saveUserData();
       const btn = document.getElementById("saveAsIdealBtn");
       btn.textContent = "理想の角度として登録完了 ✓";
@@ -1163,12 +1204,7 @@
     // --- 統計タブ：種別切替 & 理想角度の手動保存 ---
     document.querySelectorAll(".chart-type-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".chart-type-btn").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        chartThrowType = btn.dataset.chartThrow;
-        const label = chartThrowType === "backhand" ? "肩の水平展開角" : "脇の開き角";
-        document.getElementById("chartThirdLegend").textContent = label;
-        document.getElementById("idealThirdLabel").textContent = `${label} (°)`;
+        setChartThrow(btn.dataset.chartThrow);
         syncIdealInputs();
         renderChart();
       });
@@ -1182,17 +1218,18 @@
     }
 
     document.getElementById("saveIdealManualBtn").addEventListener("click", () => {
-      const eVal = Number(document.getElementById("idealElbowInput").value);
-      const tVal = Number(document.getElementById("idealThirdInput").value);
-      const lVal = Number(document.getElementById("idealLeanInput").value);
-      if (![eVal, tVal, lVal].every((v) => Number.isFinite(v) && v >= 0 && v <= 180)) {
+      const eRaw = document.getElementById("idealElbowInput").value;
+      const tRaw = document.getElementById("idealThirdInput").value;
+      const lRaw = document.getElementById("idealLeanInput").value;
+      // 空欄は Number("") === 0 になってしまうので先に弾く
+      if ([eRaw, tRaw, lRaw].some((v) => v === "")) {
         return alert("0〜180の角度を3つすべて入力してください");
       }
-      userData.idealAngles[chartThrowType] = {
-        elbowAngle: Math.round(eVal),
-        thirdAngle: Math.round(tVal),
-        leanAngle: Math.round(lVal)
-      };
+      const valid = normalizeIdeal({ elbowAngle: eRaw, thirdAngle: tRaw, leanAngle: lRaw });
+      if (!valid) {
+        return alert("0〜180の角度を3つすべて入力してください");
+      }
+      userData.idealAngles[chartThrowType] = valid;
       saveUserData();
       alert("理想の人のスロー角度を保存しました！");
     });
@@ -1257,8 +1294,42 @@
       });
     }
 
+    // --- グラフ用ヘルパー ---
+    // 縦軸の自動調整：データ＋理想ラインが収まる範囲を、キリのいい目盛りで返す（0〜180に制限）
+    function calcAxis(values) {
+      let lo = Math.min(...values);
+      let hi = Math.max(...values);
+      const minSpan = 30; // 値が近すぎるとわずかな差が大きく見えすぎるので最低幅を確保
+      if (hi - lo < minSpan) {
+        const mid = (hi + lo) / 2;
+        lo = mid - minSpan / 2;
+        hi = mid + minSpan / 2;
+      }
+      const margin = (hi - lo) * 0.12;
+      lo -= margin;
+      hi += margin;
+      const rawStep = (hi - lo) / 5;
+      const step = [5, 10, 15, 20, 30, 45].find((s) => s >= rawStep) || 45;
+      const min = Math.max(0, Math.floor(lo / step) * step);
+      const max = Math.min(180, Math.ceil(hi / step) * step);
+      return { min, max, step };
+    }
+
+    // "YYYY-MM-DD" → 日数（UTC基準で夏時間などの影響を受けない）
+    function dateToDays(dateStr) {
+      const [y, m, d] = dateStr.split("-").map(Number);
+      return Date.UTC(y, m - 1, d) / 86400000;
+    }
+
     // --- 統計タブ描画（1日1個の選択済みデータ＋理想ライン） ---
     function renderChart() {
+      const ideal = userData.idealAngles && userData.idealAngles[chartThrowType];
+      const selectedRecords = userData.records
+        .filter((r) => r.throwType === chartThrowType && r.selectedForStat)
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      renderIdealDiff(selectedRecords, ideal);
+
       const chartCanvas = document.getElementById("angleChart");
       const dpr = window.devicePixelRatio || 1;
       const rect = chartCanvas.getBoundingClientRect();
@@ -1270,20 +1341,27 @@
 
       const W = rect.width;
       const H = 300;
-      const pad = { top: 22, right: 32, bottom: 36, left: 42 };
+      const pad = { top: 24, right: 32, bottom: 36, left: 46 };
       const plotW = W - pad.left - pad.right;
       const plotH = H - pad.top - pad.bottom;
 
       c.clearRect(0, 0, W, H);
+
+      // 縦軸：選択データ＋理想ラインから自動決定（データがなければ0〜180）
+      const values = [];
+      selectedRecords.forEach((r) => values.push(r.elbowAngle, r.thirdAngle, r.leanAngle));
+      if (ideal) values.push(ideal.elbowAngle, ideal.thirdAngle, ideal.leanAngle);
+      const axis = values.length > 0 ? calcAxis(values) : { min: 0, max: 180, step: 45 };
+      const span = axis.max - axis.min;
+      const getY = (deg) => pad.top + plotH - ((Math.min(axis.max, Math.max(axis.min, deg)) - axis.min) / span) * plotH;
 
       c.strokeStyle = "#334155";
       c.lineWidth = 1;
       c.fillStyle = "#94a3b8";
       c.font = "11px sans-serif";
       c.textAlign = "right";
-
-      for (let deg = 0; deg <= 180; deg += 45) {
-        const y = pad.top + plotH - (deg / 180) * plotH;
+      for (let deg = axis.min; deg <= axis.max; deg += axis.step) {
+        const y = getY(deg);
         c.beginPath();
         c.moveTo(pad.left, y);
         c.lineTo(W - pad.right, y);
@@ -1291,10 +1369,7 @@
         c.fillText(`${deg}°`, pad.left - 8, y + 4);
       }
 
-      const getY = (deg) => pad.top + plotH - (Math.min(180, Math.max(0, deg)) / 180) * plotH;
-
-      // 理想の人の角度（点線水平ライン）を描画
-      const ideal = userData.idealAngles && userData.idealAngles[chartThrowType];
+      // 理想の人の角度（点線水平ライン）
       if (ideal) {
         const drawIdealLine = (val, color, label) => {
           const y = getY(val);
@@ -1317,11 +1392,6 @@
         drawIdealLine(ideal.leanAngle, "#fde047", "体幹");
       }
 
-      // 各日付で「selectedForStat === true」の1個だけを抽出
-      const selectedRecords = userData.records
-        .filter((r) => r.throwType === chartThrowType && r.selectedForStat)
-        .sort((a, b) => a.date.localeCompare(b.date));
-
       if (selectedRecords.length === 0) {
         c.fillStyle = "#94a3b8";
         c.textAlign = "center";
@@ -1334,15 +1404,25 @@
         return;
       }
 
-      const getX = (idx) =>
-        selectedRecords.length === 1
-          ? pad.left + plotW / 2
-          : pad.left + (idx / (selectedRecords.length - 1)) * plotW;
+      // 横軸：日付に比例して配置（記録が1日だけなら中央）
+      const days = selectedRecords.map((r) => dateToDays(r.date));
+      const d0 = days[0];
+      const dSpan = days[days.length - 1] - d0;
+      const getX = (i) => (dSpan === 0 ? pad.left + plotW / 2 : pad.left + ((days[i] - d0) / dSpan) * plotW);
 
+      // 日付ラベル：重ならないものだけ表示（年をまたぐときは年も表示）
+      const multiYear = selectedRecords[0].date.slice(0, 4) !== selectedRecords[selectedRecords.length - 1].date.slice(0, 4);
       c.textAlign = "center";
       c.fillStyle = "#94a3b8";
+      c.font = "11px sans-serif";
+      let lastLabelX = -Infinity;
+      const minGap = multiYear ? 66 : 46;
       selectedRecords.forEach((r, i) => {
-        c.fillText(r.date.slice(5), getX(i), H - 12);
+        const x = getX(i);
+        if (x - lastLabelX >= minGap) {
+          c.fillText(multiYear ? r.date.slice(2) : r.date.slice(5), x, H - 12);
+          lastLabelX = x;
+        }
       });
 
       function drawSeries(key, color) {
@@ -1365,6 +1445,7 @@
           c.arc(x, y, 4.5, 0, Math.PI * 2);
           c.fill();
           c.font = "bold 11px sans-serif";
+          c.textAlign = "center";
           c.fillText(`${Math.round(r[key])}°`, x, y - 9);
         });
       }
@@ -1372,6 +1453,53 @@
       drawSeries("elbowAngle", "#38bdf8");
       drawSeries("thirdAngle", "#22c55e");
       drawSeries("leanAngle", "#eab308");
+    }
+
+    // --- 理想との差（最新の統計採用データ vs 理想） ---
+    function renderIdealDiff(selectedRecords, ideal) {
+      const panel = document.getElementById("idealDiffPanel");
+      const thirdName = chartThrowType === "backhand" ? "肩の水平展開角" : "脇の開き角";
+
+      if (!ideal) {
+        panel.innerHTML = `<div class="diff-title">理想との差</div><div class="diff-hint">理想の人のスロー角度を保存すると、最新の記録との差がここに表示されます。</div>`;
+        return;
+      }
+      if (selectedRecords.length === 0) {
+        panel.innerHTML = `<div class="diff-title">理想との差</div><div class="diff-hint">この種別の履歴がまだありません。「入力」タブで記録すると差が表示されます。</div>`;
+        return;
+      }
+
+      const latest = selectedRecords[selectedRecords.length - 1];
+      const rows = [
+        { name: "肘の角度", mine: latest.elbowAngle, target: ideal.elbowAngle },
+        { name: thirdName, mine: latest.thirdAngle, target: ideal.thirdAngle },
+        { name: "体幹の傾き", mine: latest.leanAngle, target: ideal.leanAngle }
+      ];
+
+      // 計測自体に数度の誤差があるため、±5°以内は「近い」、±10°以内は「やや差あり」とする
+      const rowHtml = rows
+        .map((r) => {
+          const diff = Math.round(r.mine - r.target);
+          const abs = Math.abs(diff);
+          const cls = abs <= 5 ? "good" : abs <= 10 ? "warn" : "bad";
+          const sign = diff > 0 ? "+" : diff < 0 ? "−" : "±";
+          return `<tr>
+            <td>${r.name}</td>
+            <td>${r.mine}°</td>
+            <td>${r.target}°</td>
+            <td><span class="diff-chip ${cls}">${sign}${abs}°</span></td>
+          </tr>`;
+        })
+        .join("");
+
+      panel.innerHTML = `
+        <div class="diff-title">理想との差（${latest.date} の代表データ）</div>
+        <table class="diff-table">
+          <thead><tr><th>項目</th><th>自分</th><th>理想</th><th>差（自分 − 理想）</th></tr></thead>
+          <tbody>${rowHtml}</tbody>
+        </table>
+        <div class="diff-hint" style="margin-top:6px;">±5°以内=近い／±10°以内=やや差あり。計測自体に数度の誤差があるため、小さな差は誤差の範囲かもしれません。</div>
+      `;
     }
 
     document.getElementById("exportDataBtn").addEventListener("click", () => {
@@ -1403,7 +1531,7 @@
           userData = {
             pin: userData.pin || "",
             records: cleaned,
-            idealAngles: imported.data.idealAngles || { backhand: null, forehand: null }
+            idealAngles: normalizeIdealAngles(imported.data.idealAngles)
           };
           saveUserData();
           alert(
