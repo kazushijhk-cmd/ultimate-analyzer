@@ -5,7 +5,7 @@ const AI_ASSETS = [
   "./libs/vision_bundle.mjs",
   "./libs/wasm/vision_wasm_internal.js",
   "./libs/wasm/vision_wasm_internal.wasm",
-  "./libs/pose_landmarker_lite.task"
+  "./libs/pose_landmarker_full.task"
 ];
 
 self.addEventListener("install", (e) => {
