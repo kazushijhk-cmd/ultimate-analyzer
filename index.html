@@ -27,7 +27,6 @@
     .status-badge.user { background: rgba(56, 189, 248, 0.2); color: var(--accent); font-weight: 700; cursor: pointer; }
     .status-badge.error { background: rgba(239, 68, 68, 0.2); color: var(--bad); }
 
-    /* 左側縦ナビゲーションレイアウト */
     .app-shell {
       display: grid;
       grid-template-columns: 150px 1fr;
@@ -90,13 +89,47 @@
     @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
     .card { background: var(--panel); border-radius: 12px; padding: 16px; border: 1px solid #334155; }
 
-    .stage { position: relative; width: 100%; background: #020617; border-radius: 8px; overflow: hidden; aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; }
-    video, canvas#overlayCanvas { position: absolute; width: 100%; height: 100%; object-fit: contain; }
-    canvas#overlayCanvas { pointer-events: none; }
+    /* 縦・横どちらの動画でもズレないステージ設計 */
+    .stage {
+      position: relative;
+      width: 100%;
+      background: #020617;
+      border-radius: 8px;
+      overflow: hidden;
+      min-height: 260px;
+      max-height: 72vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .stage.empty { aspect-ratio: 16 / 9; }
+    .video-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 100%;
+      max-height: 72vh;
+    }
+    video#video {
+      display: block;
+      max-width: 100%;
+      max-height: 72vh;
+      width: auto;
+      height: auto;
+    }
+    canvas#overlayCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
     .placeholder-text { color: var(--muted); font-size: 0.9rem; text-align: center; padding: 20px; }
 
     .release-banner {
-      position: absolute; top: 10px; left: 10px;
+      position: absolute; top: 10px; left: 10px; z-index: 5;
       background: rgba(15, 23, 42, 0.88); border: 1px solid var(--accent);
       color: var(--accent); font-size: 0.78rem; font-weight: 700;
       padding: 4px 10px; border-radius: 6px; display: none;
@@ -159,7 +192,6 @@
       font-size: 0.75rem; color: var(--muted);
     }
 
-    /* 統計・目標パネル */
     .ideal-panel {
       background: #0f172a; border: 1px solid #475569; border-radius: 10px;
       padding: 12px 14px; margin-bottom: 12px;
@@ -178,7 +210,6 @@
     .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; }
     .dash-line { width: 14px; height: 0; border-top: 2px dashed; display: inline-block; margin-right: 5px; vertical-align: middle; }
 
-    /* 履歴テーブル */
     .history-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.83rem; }
     .history-table th, .history-table td { padding: 9px 10px; border-bottom: 1px solid #334155; text-align: left; }
     .history-table th { color: var(--muted); font-weight: 600; }
@@ -191,7 +222,6 @@
   </style>
 </head>
 <body>
-  <!-- 個人ログイン画面 -->
   <div id="loginOverlay" class="login-overlay">
     <div class="login-box">
       <h2>プレイヤーログイン</h2>
@@ -214,7 +244,6 @@
       </div>
     </header>
 
-    <!-- 左側縦メニュー＋メインコンテンツ -->
     <div class="app-shell">
       <nav class="side-nav" aria-label="メインメニュー">
         <button class="side-tab-btn active" data-tab="inputTab">入力</button>
@@ -223,20 +252,21 @@
       </nav>
 
       <main>
-        <!-- タブ1: 入力（解析＆角度計測） -->
+        <!-- タブ1: 入力 -->
         <div id="inputTab" class="tab-content">
           <div class="grid">
             <div class="card">
-              <div class="stage">
-                <p id="placeholder" class="placeholder-text">「動画を選択」からスロー動画（MP4 / MOV）を読み込んでください</p>
-                <video id="video" playsinline muted></video>
-                <canvas id="overlayCanvas"></canvas>
+              <div id="stageBox" class="stage empty">
+                <p id="placeholder" class="placeholder-text">「動画を選択」から<strong>後ろから撮影した</strong>スロー動画（MP4 / MOV）を読み込んでください</p>
+                <div id="videoWrap" class="video-wrap" style="display:none;">
+                  <video id="video" playsinline muted></video>
+                  <canvas id="overlayCanvas"></canvas>
+                </div>
                 <div id="releaseBanner" class="release-banner">自動検出リリース瞬間</div>
               </div>
 
-              <!-- 精度に関する注意書き -->
               <div class="accuracy-notice">
-                 ※ <strong>撮影方法と精度について:</strong> 必ず<strong>スロワーの真後ろ（背中側・全身が映る距離）から撮影</strong>してください。また、リリース瞬間に数度〜十数度の誤差が出ます。必ずコマ送りで位置を確認し、同一アングルでの比較目安として活用してください。
+                ※ <strong>撮影方法と精度について:</strong> 必ず<strong>スロワーの真後ろ（背中側・全身が映る距離）からスロワー1人だけ</strong>を撮影してください（ディフェンスや他の人が映ると骨格がそちらにズレる原因になります）。2D映像からの推定のため数度〜十数度の誤差が出ます。必ずコマ送りで位置を確認し、毎回同じアングルでの比較目安として活用してください。
               </div>
 
               <div class="controls">
@@ -334,7 +364,7 @@
           </div>
         </div>
 
-        <!-- タブ2: 統計（1日1個の代表履歴＋理想の人の目標ライン） -->
+        <!-- タブ2: 統計 -->
         <div id="statsTab" class="tab-content" style="display:none;">
           <div class="card">
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
@@ -348,7 +378,6 @@
               </div>
             </div>
 
-            <!-- 理想の人のスロー角度設定 -->
             <div class="ideal-panel">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
                 <span style="font-size:0.86rem; font-weight:700; color:#d8b4fe;">理想の人のスロー角度（目標ライン）</span>
@@ -383,7 +412,7 @@
           </div>
         </div>
 
-        <!-- タブ3: 履歴（全件保存＋1日1個を統計用に選択） -->
+        <!-- タブ3: 履歴 -->
         <div id="historyTab" class="tab-content" style="display:none;">
           <div class="card">
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
@@ -461,9 +490,9 @@
 
     const defaultUserData = () => ({
       pin: "",
-      records: [], // { id, date, throwType, elbowAngle, thirdAngle, leanAngle, selectedForStat }
+      records: [],
       idealAngles: {
-        backhand: null, // { elbowAngle, thirdAngle, leanAngle }
+        backhand: null,
         forehand: null
       }
     });
@@ -500,7 +529,6 @@
       return { cleaned, dropped: list.length - cleaned.length };
     }
 
-    // 同じ日付・同じ種別の中で統計採用フラグを1つだけに揃える
     function ensureOneSelectedPerDay(records) {
       const groups = new Map();
       for (const r of records) {
@@ -511,7 +539,6 @@
       for (const list of groups.values()) {
         const chosen = list.filter((x) => x.selectedForStat);
         if (chosen.length === 0) {
-          // 未選択なら一番新しい記録を代表にする
           list.sort((a, b) => b.id - a.id)[0].selectedForStat = true;
         } else if (chosen.length > 1) {
           chosen.slice(1).forEach((x) => (x.selectedForStat = false));
@@ -606,7 +633,6 @@
       }
     }
 
-    // --- 左側縦ナビゲーション切替 ---
     document.querySelectorAll(".side-tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".side-tab-btn").forEach((b) => b.classList.remove("active"));
@@ -624,7 +650,9 @@
       });
     });
 
-    // --- 骨格検出＆角度計測 ---
+    // --- 骨格検出＆縦横アスペクト完全同期 ---
+    const stageBox = document.getElementById("stageBox");
+    const videoWrap = document.getElementById("videoWrap");
     const video = document.getElementById("video");
     const canvas = document.getElementById("overlayCanvas");
     const ctx = canvas.getContext("2d");
@@ -645,6 +673,21 @@
     let prevTime = null;
     let frameHistory = [];
     let predictedRelease = null;
+
+    // 縦動画でも横動画でも <video> の表示サイズに <canvas> の内部解像度と表示枠をピタリと一致させる
+    function syncCanvasSize() {
+      if (!video.videoWidth || !video.videoHeight) return;
+      if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+      }
+      const rect = video.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        canvas.style.width = `${rect.width}px`;
+        canvas.style.height = `${rect.height}px`;
+      }
+    }
+    window.addEventListener("resize", syncCanvasSize);
 
     const COMMON_FPS = [24, 25, 30, 50, 60, 100, 120, 240];
     let estimatedFps = null;
@@ -731,9 +774,12 @@
             delegate: "CPU"
           },
           runningMode: "VIDEO",
-          numPoses: 1
+          numPoses: 1,
+          minPoseDetectionConfidence: 0.6,
+          minPosePresenceConfidence: 0.6,
+          minTrackingConfidence: 0.6
         });
-        modelStatus.textContent = "AI準備完了";
+        modelStatus.textContent = "AI準備完了 (Full)";
         modelStatus.classList.add("ready");
       } catch (err) {
         console.error(err);
@@ -775,16 +821,20 @@
       if (!file) return;
       video.src = URL.createObjectURL(file);
       placeholder.style.display = "none";
+      stageBox.classList.remove("empty");
+      videoWrap.style.display = "flex";
       resetTracking();
       estimatedFps = null;
       fpsSamples = [];
       lastMediaTime = null;
       updateFpsInfo();
       video.onloadedmetadata = () => {
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
+        syncCanvasSize();
         video.currentTime = 0;
-        setTimeout(() => { lastVideoTime = -1; }, 100);
+        setTimeout(() => {
+          syncCanvasSize();
+          lastVideoTime = -1;
+        }, 120);
       };
     });
 
@@ -889,14 +939,29 @@
       return Math.round((Math.acos(cosTheta) * 180) / Math.PI);
     }
 
+    // 地面や影の誤検出を弾くバリデーション（上半身の信頼度と体格サイズを確認）
+    function isValidHumanPose(lm2D) {
+      if (!lm2D || lm2D.length < 25) return false;
+      const keyIdx = [11, 12, 13, 14, 23, 24];
+      const avgVis = keyIdx.reduce((sum, idx) => sum + (lm2D[idx].visibility ?? 1), 0) / keyIdx.length;
+      if (avgVis < 0.55) return false;
+
+      // 肩と腰の2D距離が画面の5%未満の極小ノイズは誤認とみなす
+      const torsoLen = Math.hypot(lm2D[12].x - lm2D[24].x, lm2D[12].y - lm2D[24].y);
+      if (torsoLen < 0.05) return false;
+
+      return true;
+    }
+
     function renderLoop() {
       if (poseLandmarker && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+        syncCanvasSize();
         const currentTime = video.currentTime;
         lastVideoTime = currentTime;
         const result = poseLandmarker.detectForVideo(video, performance.now());
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        if (result.landmarks && result.landmarks.length > 0) {
+        if (result.landmarks && result.landmarks.length > 0 && isValidHumanPose(result.landmarks[0])) {
           const lm2D = result.landmarks[0];
           const lm3D = (result.worldLandmarks && result.worldLandmarks.length > 0)
             ? result.worldLandmarks[0]
@@ -905,9 +970,12 @@
           const drawingUtils = new DrawingUtils(ctx);
           drawingUtils.drawConnectors(lm2D, PoseLandmarker.POSE_CONNECTIONS, {
             color: "#38bdf8",
-            lineWidth: 3
+            lineWidth: Math.max(3, Math.round(canvas.width / 240))
           });
-          drawingUtils.drawLandmarks(lm2D, { color: "#f8fafc", radius: 4 });
+          drawingUtils.drawLandmarks(lm2D, {
+            color: "#f8fafc",
+            radius: Math.max(4, Math.round(canvas.width / 180))
+          });
 
           analyzePose3D(lm3D, currentTime);
         }
@@ -1098,13 +1166,11 @@
         .join("");
     }
 
-    // --- 履歴に全件保存（新しい記録をその日の統計代表に自動設定） ---
     document.getElementById("saveAnglesBtn").addEventListener("click", () => {
       if (!latestMetrics) return;
       video.pause();
 
       const dateVal = document.getElementById("recordDateInput").value || todayStr;
-      // 同日・同種別の既存選択を一旦解除し、今回記録したものをデフォルト代表にする（履歴タブで変更可）
       userData.records.forEach((r) => {
         if (r.date === dateVal && r.throwType === throwType) {
           r.selectedForStat = false;
@@ -1141,7 +1207,6 @@
       btn.disabled = true;
     });
 
-    // --- 動画から計測した角度を「理想の人のスロー角度」として登録 ---
     document.getElementById("saveAsIdealBtn").addEventListener("click", () => {
       if (!latestMetrics) return;
       video.pause();
@@ -1160,7 +1225,6 @@
       btn.disabled = true;
     });
 
-    // --- 統計タブ：種別切替 & 理想角度の手動保存 ---
     document.querySelectorAll(".chart-type-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".chart-type-btn").forEach((b) => b.classList.remove("active"));
@@ -1202,7 +1266,6 @@
       saveUserData();
     });
 
-    // --- 履歴タブ描画（全件表示＆1日1個選択） ---
     function renderHistory() {
       const tbody = document.getElementById("historyTableBody");
       const sortedDesc = [...userData.records].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
@@ -1232,7 +1295,6 @@
         )
         .join("");
 
-      // 1日1個選択ボタン
       tbody.querySelectorAll(".star-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           const id = Number(btn.dataset.id);
@@ -1247,7 +1309,6 @@
         });
       });
 
-      // 削除ボタン
       tbody.querySelectorAll(".del-record-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           const id = Number(btn.dataset.id);
@@ -1257,7 +1318,6 @@
       });
     }
 
-    // --- 統計タブ描画（1日1個の選択済みデータ＋理想ライン） ---
     function renderChart() {
       const chartCanvas = document.getElementById("angleChart");
       const dpr = window.devicePixelRatio || 1;
@@ -1293,7 +1353,6 @@
 
       const getY = (deg) => pad.top + plotH - (Math.min(180, Math.max(0, deg)) / 180) * plotH;
 
-      // 理想の人の角度（点線水平ライン）を描画
       const ideal = userData.idealAngles && userData.idealAngles[chartThrowType];
       if (ideal) {
         const drawIdealLine = (val, color, label) => {
@@ -1317,7 +1376,6 @@
         drawIdealLine(ideal.leanAngle, "#fde047", "体幹");
       }
 
-      // 各日付で「selectedForStat === true」の1個だけを抽出
       const selectedRecords = userData.records
         .filter((r) => r.throwType === chartThrowType && r.selectedForStat)
         .sort((a, b) => a.date.localeCompare(b.date));
